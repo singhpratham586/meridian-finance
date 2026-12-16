@@ -1,0 +1,31 @@
+.imp-explorer > .imp-row,.imp-explorer dialog .imp-row {padding:1rem}
+.imp-explorer .imp-name span {color:var(--muted);font-size:.8125rem;padding-left:.65rem;border-left:1px solid var(--line)}
+.imp-actions,.imp-search {display:flex;align-items:center;gap:.7rem;min-width:0}
+.imp-actions {flex-wrap:wrap;font:400 .875rem/1.5 var(--mono)}
+.imp-actions .btn:disabled {opacity:.45;cursor:not-allowed}
+.imp-search {position:relative}
+.imp-search svg {position:absolute;left:.75rem;color:var(--muted)}
+.imp-search input {padding-left:2.2rem;width:100%;min-width:0}
+.imp-explorer .imp-grid {max-height:60vh;border-bottom:1px solid var(--line)}
+.imp-explorer .imp-grid button {border:0;color:inherit;background:none;font:inherit;padding:0;display:flex;align-items:center;gap:.5rem;cursor:pointer}
+.imp-explorer .imp-grid button span {max-width:11rem;overflow:hidden;text-overflow:ellipsis}
+.imp-explorer .imp-grid thead button:hover,.imp-explorer .imp-grid th[aria-sort] button {color:var(--text)}
+.imp-explorer .imp-grid tbody tr {cursor:pointer}
+.imp-explorer .imp-grid tbody th {position:sticky;left:0;background:var(--panel);color:var(--muted)}
+.imp-explorer .imp-grid tbody tr:hover th {background:var(--soft);color:var(--accent)}
+.imp-explorer .imp-grid thead th:first-child {position:sticky;left:0;z-index:2}
+.imp-negative {color:var(--red)}
+.imp-empty {min-height:14rem;display:grid;justify-items:center;align-content:center;gap:1rem;color:var(--muted);border-block:1px solid var(--line);text-align:center}
+.imp-explorer dialog {width:min(32rem,94vw);padding:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;max-height:80vh;overflow:auto}
+.imp-explorer dialog::backdrop {background:rgb(0 0 0 / .62)}
+.imp-explorer dialog .imp-row {position:sticky;top:0;background:var(--panel)}
+.imp-explorer dialog dl {margin:0;padding:0 1rem .75rem;font:400 .875rem/1.45 var(--mono)}
+.imp-explorer dialog dl div {display:grid;grid-template-columns:38% 1fr;gap:.9rem;padding:.75rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.imp-explorer dialog dt {color:var(--muted)}
+.imp-explorer dialog dd {margin:0;text-align:right;white-space:pre-wrap}
+@media (max-width:40rem) {
+  .imp-actions {gap:.4rem}
+  .imp-search {flex:1 1 10rem}
+  .imp-explorer > .imp-row {padding:.8rem}
+  .imp-actions .btn {padding-inline:.55rem}
+}
