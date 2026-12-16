@@ -38,3 +38,14 @@ test('transaction direction uses explicit business labels before sign', () => {
     {type:'Income',amount:350,revenue:350,department:'Retail'},
   ])
 })
+test('city remains distinct from region, and labels in headers are applied', () => {
+  const p = parse([['Region','Office City','Revenue in INR'],['South','Chennai','₹5,00,000']])
+  assert.deepEqual(p.units,['INR'])
+  assert.deepEqual(selectRows(p,'INR'),[{region:'South',city:'Chennai',revenue:500000}])
+})
+test('invalid and conflicting money tags cannot create mixed totals', () => {
+  const p = parse([['Currency','Revenue'],['USD','EUR 100 USD'],['USD/EUR','20'],['USD',1e300],['USD','- 4']])
+  assert.equal(p.issues.conflicts,2)
+  assert.equal(p.issues.invalid,1)
+  assert.deepEqual(selectRows(p,'USD'),[{revenue:-4}])
+})

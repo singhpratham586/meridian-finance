@@ -13,22 +13,30 @@ function currency(token: string) {
   const code = token.toUpperCase()
   return marks[code] || (code === 'RS' || code === 'RS.' ? 'INR' : codes.has(code) ? code : '')
 }
+export const conflict = 'mixed'
 export function unit(cell: Cell) {
   if (typeof cell !== 'string') return ''
+  let result = ''
   for (const match of cell.match(badge) || []) {
     const found = currency(match)
-    if (found) return found
+    if (!found) continue
+    if (result && result !== found) return conflict
+    result = found
   }
-  return ''
+  return result
 }
 export function blank(cell: Cell) {
   return cell == null || (typeof cell === 'string' && /^(?:n\/?a|nil|null|[—–-])?$/i.test(cell.trim()))
 }
 
+// Match the Python engine's accepted range for safe variance and ratio calculations.
+function supported(value:number) {
+  return value === 0 || (Math.abs(value) >= 1e-50 && Math.abs(value) <= 1e100)
+}
 export function money(cell: Cell): number | null {
-  if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null
+  if (typeof cell === 'number') return supported(cell) ? cell : null
   if (!cell || cell.length > 100) return null
-  let raw = cell.replace(badge, token => currency(token) ? '' : token).replace(/−/g, '-').trim()
+  let raw = cell.replace(badge, token => currency(token) ? '' : token).replace(/−/g, '-').trim().replace(/^([+-])\s+/, '$1')
   const accounting = /^\(.*\)$/.test(raw)
   if (accounting) raw = raw.slice(1, -1).trim()
   if (accounting && /^[+-]/.test(raw)) return null
@@ -42,7 +50,7 @@ export function money(cell: Cell): number | null {
   }
   if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return null
   const value = Number(raw) * (accounting ? -1 : 1)
-  return Number.isFinite(value) ? value : null
+  return supported(value) ? value : null
 }
 export function numberFormat(cell: Cell) {
   if (typeof cell === 'number') return 'native'
@@ -56,23 +64,29 @@ function iso(year:number, month:number, day:number) {
   return date.getUTCMonth() === month - 1 ? date.toISOString().slice(0,10) : null
 }
 const localDate = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/
-const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+function calendar(cell: Cell) {
+  return String(cell ?? '').trim().replace(/[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d| ?[AP]M)?$/i, '')
+}
+export const usesLocalOrder = (cell: Cell) => localDate.test(calendar(cell))
+const months = 'january february march april may june july august september october november december'.split(' ')
 function fullYear(text:string) {
   return text.length === 4 ? Number(text) : Number(text) + (Number(text) >= 70 ? 1900 : 2000)
 }
 export function day(cell: Cell, order: DateOrder): string | null {
   if (typeof cell !== 'string') return null
-  const text = cell.trim().replace(/[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?$/i, '')
+  const text = calendar(cell)
   const yearFirst = text.match(/^(\d{4})[/.-](\d{1,2})(?:[/.-](\d{1,2}))?$/)
   if (yearFirst) return iso(+yearFirst[1], +yearFirst[2], +(yearFirst[3] || 1))
   const local = text.match(localDate)
   if (local) return iso(fullYear(local[3]), +local[order === 'MDY' ? 1 : 2], +local[order === 'MDY' ? 2 : 1])
   const named = text.toLowerCase().match(/^(?:(\d{1,2})[- ])?([a-z]{3,9})(?:[- ](\d{1,2}),?)?[- ](\d{4}|\d{2})$/)
-  return named ? iso(fullYear(named[4]), months.indexOf(named[2].slice(0,3)) + 1, +(named[1] || named[3] || 1)) : null
+  if (!named || (named[1] && named[3])) return null
+  const index = months.findIndex(m => named[2] === m || named[2] === m.slice(0,3))
+  return iso(fullYear(named[4]), index+1, +(named[1] || named[3] || 1))
 }
 export function detectOrder(values: Cell[]): DateOrder {
   for (const val of values) {
-    const match = String(val).trim().match(localDate)
+    const match = calendar(val).match(localDate)
     if (match && +match[2] > 12) return 'MDY'
     if (match && +match[1] > 12) return 'DMY'
   }

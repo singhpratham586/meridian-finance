@@ -10,6 +10,7 @@ test('sheet switching, date correction and manual roles update the import result
   assert.equal(book.select(0).counts.USD,undefined)
   assert.deepEqual(book.finish('USD'),[{budget:100}])
   const review = book.select(1,1)
+  assert.equal(review.localDates,true)
   assert.equal(review.units[0],'EUR')
   assert.equal(review.issues.duplicates,1)
   const settings = review.settings

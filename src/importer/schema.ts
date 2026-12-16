@@ -4,7 +4,7 @@ import type { Cell } from './cells.ts'
 export const names = {
   keep: 'Keep as detail', ignore: 'Skip column',
   date: 'Date', currency: 'Currency', type: 'Transaction type',
-  category: 'Category', source: 'Source', department: 'Department', region: 'Region',
+  category: 'Category', source: 'Source', department: 'Department', region: 'Region', city:'City',
   revenue: 'Revenue', expense: 'Expense', profit: 'Net profit', gross_profit: 'Gross profit',
   cogs: 'Cost of goods sold', opex: 'Operating expenses', budget: 'Expense budget',
   inflow: 'Cash inflow', outflow: 'Cash outflow', investment: 'Investment',
@@ -23,7 +23,8 @@ const aliases: Partial<Record<Role,string>> = {
   category: 'segment|business segment|product|product category|expense category|transaction category|class|group|product line',
   source: 'revenue source|vendor|customer|client|merchant|counterparty|payee|channel|account|sales channel',
   department: 'dept|division|team|business unit|cost center|cost centre',
-  region: 'country|state|city|location|territory|market|geography',
+  region: 'country|state|location|territory|market|geography',
+  city: 'office city|branch city|municipality|town',
   revenue: 'sales|sales amount|total sales|net sales|sales revenue|total revenue|gross revenue|net revenue|income|total income|turnover',
   expense: 'expenses|total expense|total expenses|expense amount|cost|costs|total costs|total cost|expenditure|expenditures|total expenditure|spend|spending|actual spend|actual expense|actual expenses|actual expenditure',
   profit: 'profit|net income|earning|net earnings|net profit loss|net profit after tax|profit loss',
@@ -48,14 +49,14 @@ for (const role of roles) {
 }
 function guess(text:string) {
   const tag = unit(text)
-  const stripped = tag ? text.replace(new RegExp('\\b' + tag + '\\b', 'i'), '') : text
+  const stripped = tag ? text.replace(new RegExp('\\b(?:in\\s+)?' + tag + '\\b', 'i'), '') : text
   return known.get(key(stripped)) ?? 'keep'
 }
 export function infer(headers: Cell[], rows: Cell[][]) {
   const assigned = new Set<Role>()
   const samples = rows.slice(0, 150)
   const columns = headers.map((item,index):Column => {
-    const name = String(item ?? '').trim() || 'Column ' + (index + 1)
+    const name = String(item ?? '').trim().slice(0,120) || 'Column ' + (index + 1)
     const values = samples.map(row => row[index]).filter(cell => !blank(cell))
     const order = detectOrder(values)
     const most = (fn:(cell:Cell)=>boolean) => values.length > 0 && values.filter(fn).length >= values.length * .8
@@ -78,7 +79,7 @@ export function headerIndex(rows:Cell[][]) {
   let best = -1, index = 0
   rows.slice(0,12).forEach((row, i) => {
     const text = row.filter(cell => typeof cell === 'string' && cell.trim())
-    const score = text.length + text.filter(cell => guess(String(cell)) !== 'keep').length * 4
+    const score = text.length + text.filter(cell => guess(String(cell).slice(0,120)) !== 'keep').length * 4
     if (score > best) { best = score; index = i }
   })
   return index

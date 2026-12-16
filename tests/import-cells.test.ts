@@ -15,6 +15,7 @@ test('money parses accounting notation, symbols, grouping and decimal separators
 })
 test('dates respect order, leap years and calendar day regardless of timezone', () => {
   assert.equal(detectOrder(['11/14/2025']), 'MDY')
+  assert.equal(detectOrder(['11/14/2025 3:46 PM']), 'MDY')
   assert.equal(day('05/02/2024','MDY'), '2024-05-02')
   assert.equal(day('05/02/2024','DMY'), '2024-02-05')
   assert.equal(day('Feb 29, 2024','DMY'), '2024-02-29')
@@ -22,4 +23,6 @@ test('dates respect order, leap years and calendar day regardless of timezone', 
   assert.equal(day('2026-02-03T00:00:00+05:30','DMY'), '2026-02-03')
   assert.equal(day('2026-03','DMY'), '2026-03-01')
   assert.equal(day('2026-13-02','DMY'), null)
+  assert.equal(day('2026-03-08 12:00 AM','MDY'), '2026-03-08')
+  assert.equal(day('7-Market-2026','MDY'), null)
 })

@@ -1,7 +1,7 @@
 import type { Row } from '../types'
 import type { Cell, DateOrder } from './cells.ts'
 import type { Column, Role } from './schema.ts'
-import { blank, day, money, numberFormat, unit } from './cells.ts'
+import { blank, conflict, day, money, numberFormat, unit } from './cells.ts'
 import { numeric, roles } from './schema.ts'
 
 const magnitudes = new Set<Role>(['expense','cogs','opex','inflow','outflow'])
@@ -72,7 +72,7 @@ export function normalize(rows:Cell[][], columns:Column[], order:DateOrder, dedu
       }
     }
     if (!measures) { issues.empty++; continue }
-    if (tags.size > 1) { issues.conflicts++; continue }
+    if (tags.size > 1 || tags.has(conflict)) { issues.conflicts++; continue }
     const currency = [...tags][0] || ''
     if (currency) units.add(currency)
     records.push({row, currency})

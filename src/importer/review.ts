@@ -1,4 +1,5 @@
 import type { Cell, DateOrder } from './cells.ts'
+import { usesLocalOrder } from './cells.ts'
 import { headerIndex, infer } from './schema.ts'
 import type { Column, Sheet } from './schema.ts'
 import { normalize, selectRows } from './normalize.ts'
@@ -14,7 +15,7 @@ export type Request =
   | {type:'finish'; currency:string}
 export type Review = {
   sheets:string[]; total:number; sample:Cell[][]; settings:Settings
-  counts:Record<string,number>; unlabelled:number
+  counts:Record<string,number>; unlabelled:number; localDates:boolean
 } & Omit<ReturnType<typeof normalize>,'records'>
 export type Response =
   | {type:'review'; review:Review}
@@ -35,6 +36,8 @@ export class WorkbookReview {
     const {sheet,header,columns,order,dedup} = settings
     const {rows} = this.sheets[sheet]
     const data = rows.slice(header+1)
+    const dateIndex = columns.findIndex(c => c.role === 'date')
+    const localDates = dateIndex !== -1 && data.some(row => usesLocalOrder(row[dateIndex]))
     const profile = this.profile = normalize(data,columns,order,dedup)
     const {records,...meta} = profile
     const counts: Record<string,number> = {}
@@ -44,7 +47,7 @@ export class WorkbookReview {
       else unlabelled++
     }
     return {
-      ...meta, settings, total:rows.length, sample:data.slice(0,5),
+      ...meta, settings, localDates, total:rows.length, sample:data.slice(0,5),
       sheets:this.sheets.map(s => s.name), counts, unlabelled
     }
   }

@@ -20,6 +20,8 @@ function notices(review:Review) {
   if (units.length > 1) {
     details.push('Mixed currencies detected. Only rows in the selected currency will be imported. No conversion is applied.')
     if (unlabelled) details.push(count(unlabelled) + ' rows without a currency will be excluded.')
+  } else if (units.length === 1 && unlabelled) {
+    details.push('Amounts without a currency label are treated as ' + units[0] + '.')
   }
   if (issues.conflicts) details.push('Excluded rows with conflicting or unknown currencies (' + count(issues.conflicts) + '). Check currency fields and amounts.')
   if (issues.empty) details.push('Excluded rows without a valid measure (' + count(issues.empty) + ').')
@@ -64,7 +66,7 @@ export function Mapping({file,review,currency,busy,send,onReset,onCurrency}:Prop
             onBlur={e => chooseHeader(e.currentTarget)}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/>
         </label>
-        {columns.some(c => c.role === 'date') && <label>Date order
+        {review.localDates && <label>Date order
           <select value={order} onChange={e=>patch({order:e.target.value as DateOrder})}>
             <option value="DMY">Day / Month / Year</option>
             <option value="MDY">Month / Day / Year</option>
