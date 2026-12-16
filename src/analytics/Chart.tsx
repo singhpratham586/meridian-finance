@@ -44,7 +44,7 @@ export function Chart({plot,theme,onDrill,ref}:Props) {
     const instance = init(element,undefined,{renderer:'canvas'})
     chart.current = instance
     const resize = () => {
-      if (element.clientWidth && element.clientHeight) instance.resize({animation:{duration:0}})
+      if (!instance.isDisposed() && element.clientWidth && element.clientHeight) instance.resize({animation:{duration:0}})
     }
     const observer = new ResizeObserver(resize)
     observer.observe(element)
@@ -69,7 +69,7 @@ export function Chart({plot,theme,onDrill,ref}:Props) {
       if (drill?.rows.length) onDrill(drill.rows,drill.title)
     }
     instance.on('click',click)
-    return () => { instance.off('click',click) }
+    return () => { if (!instance.isDisposed()) instance.off('click',click) }
   },[plot,onDrill])
   const style = {'--ma-paper':palette(theme).paper} as CSSProperties
   return <div style={style} className="ma-chart" role="img" aria-label={plot.title} ref={host} />

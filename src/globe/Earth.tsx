@@ -4,10 +4,10 @@ import type {Hub} from './geometry'
 import {renderer} from './renderer'
 import {format,label} from '../format'
 import type {Theme} from '../types'
-type Props={hubs:Hub[]; metric:string; currency:string;theme:Theme; onOpen:(name:string)=>void}
+type Props={focusImported:boolean;hubs:Hub[]; metric:string; currency:string;theme:Theme; onOpen:(name:string)=>void}
 const clamp=(n:number,l:number,h:number)=>Math.min(h,Math.max(n,l))
 const initial=()=>({lon:-9,lat:19,z:1})
-export function Earth({hubs,metric,currency,theme,onOpen}:Props){
+export function Earth({focusImported,hubs,metric,currency,theme,onOpen}:Props){
   const canvas=useRef<HTMLCanvasElement>(null)
   const location=useRef<HTMLSpanElement>(null)
   const position=useRef(initial())
@@ -15,6 +15,13 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
   const [expanded,expand]=useState(false)
   const [chosen,choose]=useState('')
   const selected=hubs.find(h=>h.name===chosen)
+  useEffect(()=>{
+    choose('')
+    if(!focusImported||!hubs.length)return
+    // Center imported locations on the sphere, including those across the date line.
+    const [a,b,c]=hubs.reduce(([x,y,z],h)=>[x+h.point[0],y+h.point[1],z+h.point[2]],[0,0,0])
+    position.current={lon:Math.atan2(a,c)*180/Math.PI,lat:Math.atan2(b,Math.hypot(a,c))*180/Math.PI,z:1}
+  },[hubs,focusImported])
   const zoom=(scale:number)=>{position.current.z=clamp(position.current.z*scale,.64,3.6)}
   const reset=()=>{position.current=initial();choose('');play(false)}
   useEffect(()=>{
@@ -115,7 +122,7 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
     {selected&&<div className="hubInfo panel"><div><strong>{selected.name}</strong><small>{label(metric)} · {format(selected.value,metric,currency)}</small></div>
       <button className="btn" onClick={()=>onOpen(selected.name)}>View rows</button><button className="square" aria-label="Close location" onClick={()=>choose('')}><X/></button></div>}
     <div className="cameraTools">
-      <button className={'square'+(playing?' running':'')} aria-label={playing?'Pause rotation':'Rotate globe'} title={playing?'Pause rotation':'Rotate globe'} onClick={()=>{choose('');play(!playing)}}>{playing?<Pause/>:<Play/>}</button>
+      <button className={'square'+(playing?' running':'')} aria-label={playing&&!chosen?'Pause rotation':'Rotate globe'} title={playing&&!chosen?'Pause rotation':'Rotate globe'} onClick={()=>{choose('');play(!playing||!!chosen)}}>{playing&&!chosen?<Pause/>:<Play/>}</button>
       <i/><button className="square" title="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.82)}><Minus/></button>
       <button className="square" title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1/.82)}><Plus/></button>
       <i/><button className="square" title="Reset view" aria-label="Reset view" onClick={reset}><Crosshair/></button>

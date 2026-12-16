@@ -9,6 +9,7 @@ for(const file of ['pyodide.mjs','pyodide-lock.json','pyodide.asm.wasm','pyodide
 }
 export default defineConfig({
   plugins:[react()],
+  optimizeDeps:{include:['@e965/xlsx','pptxgenjs','echarts/core','echarts/charts','echarts/renderers','echarts/components']},
   worker:{format:'es'},
   build:{target:'es2022',chunkSizeWarningLimit:1150},
   server:{host:'127.0.0.1'},

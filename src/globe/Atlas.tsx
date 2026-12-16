@@ -25,14 +25,14 @@ export function Atlas({data,rows,result,theme,go,drill}:Props) {
   const loading=<div className="loading" aria-label="Calculating"><i/><i/><i/></div>
   return <section className="atlas">
     <div className="amiddle">
-      <Earth theme={theme} metric={metric} currency={currency} hubs={hubs} onOpen={name=>drill(rows.filter(r=>(r.city||r.region)===name),name)}/>
+      <Earth focusImported={!data.demo} theme={theme} metric={metric} currency={currency} hubs={hubs} onOpen={name=>drill(rows.filter(r=>(r.city||r.region)===name),name)}/>
       <div className="help">{result&&!hubs.length?<span>No mapped locations in this selection</span>:<><MousePointer2/>Drag to rotate<span>·</span><Mouse/>Scroll to zoom</>}</div>
     </div>
     <aside className="aleft">
       <article className="instrument total">
         <button className="ihead" onClick={()=>go('overview')}><Activity/>{heading(metric)}<ChevronRight/></button>
         {!result?loading:<>
-          <div className="money">{format(total,metric,currency,Math.abs(total??0)>=1e9 || (total!=null && !Number.isInteger(total) && Math.abs(total)>1e6))}</div>
+          <div className="money" title={format(total,metric,currency)}>{format(total,metric,currency,Math.abs(total??0)>=1e9 || (total!=null && !Number.isInteger(total) && Math.abs(total)>1e6))}</div>
           <div className="delta">{change!=null?<><b className={rising?'gain':'loss'}>{rising?<TrendingUp/>:<TrendingDown/>}{Math.abs(change).toFixed(1)}%</b>latest vs prior month</>:<span>{rows.length.toLocaleString()} entries</span>}</div>
           <Spark points={result.trend||[]} currency={currency} metric={metric} open={(start,end)=>drill(rows.filter(r=>r.date!=null&&r.date>=start&&r.date<=end),start+' – '+end)}/>
         </>}
