@@ -21,7 +21,7 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
     const el=canvas.current!
     const ctx=el.getContext('2d')!
     const draw=renderer(ctx,hubs)
-    let frame=0,last=0,motion=0
+    let frame=0,last=0,motion=0,previous=''
     let hits:ReturnType<typeof draw>=[]
     let hover='',drag=false,moved=false
     const pointers=new Map<number,{x:number;y:number}>()
@@ -39,13 +39,16 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
         motion+=dt
         if(!hover)p.lon+=dt*.0011
       }
-      const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(devicePixelRatio,2)
+      const w=el.clientWidth,h=el.clientHeight,dpr=clamp(devicePixelRatio,1,2)
       if(!w||!h)return
       if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){
         el.width=Math.round(w*dpr);el.height=Math.round(h*dpr)
         ctx.setTransform(dpr,0,0,dpr,0,0)
       }
       p.lon=(p.lon+540)%360-180
+      const signature=[w,h,dpr,p.lon,p.lat,p.z,motion,hover].join('|')
+      if(signature===previous)return
+      previous=signature
       hits=draw(w,h,p.lon,p.lat,p.z,motion,chosen||hover,theme==='light')
       const coords=Math.abs(p.lat).toFixed(2)+'° '+(p.lat>=0?'N':'S')+'   '+Math.abs(p.lon).toFixed(2)+'° '+(p.lon>=0?'E':'W')
       if(location.current && location.current.textContent!==coords)location.current.textContent=coords
@@ -79,7 +82,7 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
       pointers.delete(e.pointerId);drag=!!pointers.size
       if(drag)return
       el.style.cursor='grab'
-      if(moved){play(false);choose('')}
+      if(moved){play(false);choose('');hover=''}
       else if(e.type==='pointerup'){const name=target(e);choose(chosen===name?'':name)}
     }
     function scroll(e:WheelEvent){
@@ -117,6 +120,10 @@ export function Earth({hubs,metric,currency,theme,onOpen}:Props){
       <button className="square" title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1/.82)}><Plus/></button>
       <i/><button className="square" title="Reset view" aria-label="Reset view" onClick={reset}><Crosshair/></button>
     </div>
-    <div className="srOnly">{hubs.map(h=><button key={h.name} onClick={()=>choose(h.name)}>{h.name}</button>)}</div>
+    <div className="srOnly" aria-label="Mapped locations">{hubs.map(h=><button key={h.name} onClick={()=>{
+        position.current.lon=Math.atan2(h.point[0],h.point[2])*180/Math.PI
+        position.current.lat=Math.asin(h.point[1])*180/Math.PI
+        choose(h.name)
+      }}>{h.name}</button>)}</div>
   </div>
 }

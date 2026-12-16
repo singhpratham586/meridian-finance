@@ -9,7 +9,11 @@ export function renderer(ctx:CanvasRenderingContext2D,hubs:Hub[]){
     const hubIndex=i>2 && i%2 ? 2:0
     return route(hubs[hubIndex].point,hub.point)
   })
-  const star=(n:number)=>(Math.sin(n*457.34)+1)/2
+  if(hubs.length>4){
+    paths.push(route(hubs[3].point,hubs[4].point))
+    if(hubs.length>7)paths.push(route(hubs[0].point,hubs[7].point))
+  }
+  const star=(n:number)=>Math.abs((Math.sin(n*457.34)*47939.123)%1)
   return (w:number,h:number,lon:number,lat:number,zoom:number,time:number,active?:string,light=false)=>{
     const R=Math.min(w*.428,h*.435)*zoom, ox=w/2,oy=h*.514
     const view=camera(lon,lat)
@@ -75,12 +79,12 @@ export function renderer(ctx:CanvasRenderingContext2D,hubs:Hub[]){
       circle(x,y,8+phase*8,undefined,'rgba(255,113,49,'+(.7-.7*phase)+')')
       ctx.shadowColor='#ff6419';ctx.shadowBlur=13;circle(x,y,isActive?8:5.4,'#ff6214','#ffac70')
       ctx.shadowBlur=0;circle(x,y,2.15,'#fff3d9')
-      if(w<400&&!isActive || (p[2]<.08&&!isActive))continue
+      if((p[2]<.08||w<400&&boxes.length>=2)&&!isActive)continue
       ctx.font='500 12px "IBM Plex Mono", monospace'
       const length=ctx.measureText(hub.name).width+16
-      const left=x>0 && x+length+25>ox || x<-.62*R && x-length-25>-ox
+      const left=x+length+25>ox || x<-.62*R && x-length-25>-ox
       const tx=left?x-length-14:x+13,ty=y-33
-      if(!isActive&&(boxes.some(([a,b,l])=>a<tx+length+4 && tx<a+l+4 && Math.abs(ty-b)<25) || tx+length>ox-1||tx<-ox+1))continue
+      if(!isActive&&(boxes.some(([a,b,l])=>a<tx+length+4 && tx<a+l+4 && Math.abs(ty-b)<25) || ty<-oy+21 || tx+length>ox-1||tx<-ox+1))continue
       boxes.push([tx,ty,length])
       ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(left?tx+length:tx,y-16)
       ctx.strokeStyle='#b6b8b9';ctx.stroke()

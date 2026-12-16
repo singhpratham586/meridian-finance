@@ -32,8 +32,8 @@ export function Atlas({data,rows,result,theme,go,drill}:Props) {
       <article className="instrument total">
         <button className="ihead" onClick={()=>go('overview')}><Activity/>{heading(metric)}<ChevronRight/></button>
         {!result?loading:<>
-          <div className="money">{format(total,metric,currency,Math.abs(total)>=1e9)}</div>
-          <div className="delta">{change!=null?<><b className={rising?'gain':'loss'}>{rising?<TrendingUp/>:<TrendingDown/>}{Math.abs(change).toFixed(1)}%</b>last month vs prior</>:<span>{rows.length.toLocaleString()} entries</span>}</div>
+          <div className="money">{format(total,metric,currency,Math.abs(total??0)>=1e9 || (total!=null && !Number.isInteger(total) && Math.abs(total)>1e6))}</div>
+          <div className="delta">{change!=null?<><b className={rising?'gain':'loss'}>{rising?<TrendingUp/>:<TrendingDown/>}{Math.abs(change).toFixed(1)}%</b>latest vs prior month</>:<span>{rows.length.toLocaleString()} entries</span>}</div>
           <Spark points={result.trend||[]} currency={currency} metric={metric} open={(start,end)=>drill(rows.filter(r=>r.date!=null&&r.date>=start&&r.date<=end),start+' – '+end)}/>
         </>}
       </article>
@@ -64,3 +64,4 @@ export function Atlas({data,rows,result,theme,go,drill}:Props) {
     </aside>
   </section>
 }
+
