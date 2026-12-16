@@ -1,6 +1,6 @@
-import { defined, label, periodLabel } from './model'
-import { axes, gradient, palette, type ChartContext, type Plot } from './plot'
-import { periodDrill } from './trend'
+import { defined, label, periodLabel } from './model.ts'
+import { axes, gradient, palette, type ChartContext, type Plot } from './plot.ts'
+import { periodDrill } from './trend.ts'
 
 export function projectionKey(ctx:ChartContext) {
   const {settings,profile} = ctx

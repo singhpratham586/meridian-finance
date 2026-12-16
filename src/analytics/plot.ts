@@ -1,7 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core'
-import type { Grain, Result, Row, Theme } from '../types'
-import { format } from '../format'
-import type { ChartSettings, Profile } from './model'
+import type { Grain, Result, Row, Theme } from '../types.ts'
+import { format } from '../format.ts'
+import type { ChartSettings, Profile } from './model.ts'
 
 export type ChartContext = {
   theme:Theme
@@ -22,7 +22,7 @@ export type Plot = {
 }
 export function palette(theme:Theme) {
   return theme === 'dark' ? {
-    ink:'#e7ebeb', dim:'#a5a9ac', grid:'#2a2d30', paper:'#141519',
+    ink:'#e7ebeb', dim:'#a5a9ac', grid:'#2a2d30', paper:'#101113',
     colors:['#e0e5e6','#ff9259','#5fd4af','#919da9','#ef737b','#b5aae2','#72c0e7'],
     muted:'#33363c', hot:'#ff8950', green:'#64dab7', red:'#f47d84',
   } : {

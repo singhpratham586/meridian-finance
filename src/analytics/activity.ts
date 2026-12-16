@@ -1,8 +1,8 @@
-import { format } from '../format'
-import { label, numeric, periodLabel } from './model'
-import { axes, palette, type ChartContext, type Plot } from './plot'
-import { periodDrill } from './trend'
-import { plain } from './breakdown'
+import { format } from '../format.ts'
+import { label, numeric, periodLabel } from './model.ts'
+import { axes, palette, type ChartContext, type Plot } from './plot.ts'
+import { periodDrill } from './trend.ts'
+import { plain } from './breakdown.ts'
 
 export function matrix(ctx:ChartContext):Plot {
   const {currency,theme,analysis:{periods},profile:{timed}} = ctx

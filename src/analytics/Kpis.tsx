@@ -55,13 +55,13 @@ export function Kpis({metrics,analysis,rows,currency,onDrill}:Props) {
       onClick={() => onDrill(contributing(rows,key),full)}>
       <span className="ma-kpi-name">{label(key)}</span>
       <strong>{exact.length > 12 ? format(totals[key],key,currency,true) : exact}</strong>
-      <div className="ma-kpi-bottom">
+      <span className="ma-kpi-bottom">
         {comparison ? <span className={delta === 0 ? '' : favorable ? 'ma-good' : 'ma-bad'}>
           {delta > 0 ? <TrendingUp size={14}/> : delta < 0 ? <TrendingDown size={14}/> : null}
           {delta > 0 ? '+' : ''}{delta.toLocaleString('en-US',{maximumFractionDigits:2})}%
         </span> : <span>Selected range</span>}
         <Spark values={periods.slice(-40).map(p => defined(p[key]))}/>
-      </div>
+      </span>
     </button>
   })}</div>
 }

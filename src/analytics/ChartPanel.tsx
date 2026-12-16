@@ -70,7 +70,8 @@ function Options({id,ctx,update}:Omit<Props,'onDrill'>) {
           {keys(first,profile.timed)}
           {compare(second ?? '', ['',...profile.timed.filter(k => compatible(first,k))])}
         </>}
-        {mode(settings.mode ?? (id === 'trend' && ctx.analysis.periods.length > 1 ? 'area' : 'bar'),choices)}
+        {mode(settings.mode && choices.includes(settings.mode) ?
+          settings.mode : id === 'trend' && ctx.analysis.periods.length > 1 ? 'area' : 'bar',choices)}
       </>
     }
   }
@@ -79,7 +80,8 @@ function Options({id,ctx,update}:Omit<Props,'onDrill'>) {
 export function ChartPanel({id,ctx,update,onDrill}:Props) {
   const [open,setOpen] = useState(false)
   const download = useRef<() => void>(null)
-  const plot = useMemo(() => makePlot(id,ctx),[id,ctx])
+  const plot = useMemo(() => makePlot(id,ctx),
+    [id,ctx.settings,ctx.analysis,ctx.profile,ctx.grain,ctx.rows,ctx.theme,ctx.currency])
   return <>
     <header className="ma-head">
       <h3>{plot.title}</h3>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChartNoAxesCombined, Info } from 'lucide-react'
+import { ChartNoAxesCombined, Info, Printer } from 'lucide-react'
 import type { Dataset, Grain, Result, Row, Theme } from '../types'
 import { ChartPanel } from './ChartPanel'
 import { Customize } from './Customize'
@@ -20,6 +20,7 @@ type Props = {
   onDrill:(rows:Row[],title:string) => void
 }
 type DashboardProps = Props & {preferences:string; info:Profile}
+const defaultSettings = {}
 
 function Dashboard({data,page,analysis,rows,grain,theme,onDrill,preferences,info}:DashboardProps) {
   const [layout,setLayout] = useState<Layout>(() => loadLayout(preferences))
@@ -46,14 +47,20 @@ function Dashboard({data,page,analysis,rows,grain,theme,onDrill,preferences,info
   </div>
 
   return <div className="ma-dashboard">
+    <p className="ma-print-title">{data.name}{data.demo && ' · Demo'} · {currency} · {rows.length.toLocaleString()} records</p>
     <div className="ma-topline">
       <p>
         {forecast ? 'Estimates for the next three ' + grain + 's' :
           active.kpis.length && latest && previous && Object.keys(changes).length ?
-            'Range totals · Changes compare ' + periodLabel(latest.period) + ' with ' + periodLabel(previous.period)
+            'Selected range · Changes compare ' + periodLabel(latest.period) + ' with ' + periodLabel(previous.period)
             : 'Selected range · ' + rows.length.toLocaleString() + ' records'}
       </p>
-      <Customize view={page} profile={info} active={active} layout={layout} save={save} persisted={persisted}/>
+      <div className="ma-actions ma-no-print">
+        <button className="square" title="Print or save as PDF" aria-label="Print or save as PDF" onClick={() => window.print()}>
+          <Printer/>
+        </button>
+        <Customize view={page} profile={info} active={active} layout={layout} save={save} persisted={persisted}/>
+      </div>
     </div>
     <Kpis metrics={active.kpis} analysis={analysis} currency={currency} rows={rows} onDrill={onDrill}/>
     <div className="ma-grid">
@@ -61,7 +68,7 @@ function Dashboard({data,page,analysis,rows,grain,theme,onDrill,preferences,info
         {id === 'insights' || id === 'statistics' || id === 'ledger' || id === 'anomalies' || id === 'scenarios' ?
           <Evidence id={id} analysis={analysis} rows={rows} grain={grain} currency={currency}
             onDrill={onDrill} timed={info.timed}/> :
-          <ChartPanel id={id} ctx={{analysis,rows,grain,currency,theme,profile:info,settings:layout.charts?.[id] ?? {}}}
+          <ChartPanel id={id} ctx={{analysis,rows,grain,currency,theme,profile:info,settings:layout.charts?.[id] ?? defaultSettings}}
             onDrill={onDrill} update={settings => save({...layout,charts:{...layout.charts,[id]:settings}})}/>}
       </section>)}
     </div>

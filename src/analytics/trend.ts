@@ -1,5 +1,5 @@
-import { defined, label, periodLabel, periodOf, ratio, titles } from './model'
-import { axes, gradient, palette, type ChartContext, type Plot } from './plot'
+import { defined, label, periodLabel, periodOf, ratio, titles } from './model.ts'
+import { axes, gradient, palette, type ChartContext, type Plot } from './plot.ts'
 
 export function periodDrill(ctx:ChartContext,index:number) {
   const period = ctx.analysis.periods[index]?.period
@@ -27,7 +27,8 @@ export function seriesKeys(id:'trend'|'budget'|'cash',ctx:ChartContext) {
 export function trend(id:'trend'|'budget'|'cash',ctx:ChartContext):Plot {
   const {analysis:{periods},settings,theme} = ctx
   const keys = seriesKeys(id,ctx)
-  const mode = settings.mode ?? (id === 'trend' && periods.length > 1 ? 'area' : 'bar')
+  const chosen = settings.mode === 'stacked' && keys.length < 2 ? undefined : settings.mode
+  const mode = chosen ?? (id === 'trend' && periods.length > 1 ? 'area' : 'bar')
   const bar = mode === 'bar' || mode === 'stacked'
   const shape = axes(ctx,keys[0])
   const {colors} = palette(theme)

@@ -1,7 +1,7 @@
-import { format } from '../format'
-import { defined, label, numeric, periodLabel, ratio } from './model'
-import { axes, palette, type ChartContext, type Plot } from './plot'
-import { periodDrill } from './trend'
+import { format } from '../format.ts'
+import { defined, label, numeric, periodLabel, ratio } from './model.ts'
+import { axes, palette, type ChartContext, type Plot } from './plot.ts'
+import { periodDrill } from './trend.ts'
 
 // ECharts rich-text tokens must never be interpreted from uploaded labels.
 export const plain = (s:string) => s.replace(/[{}]/g,'').replace(/\s+/g,' ').slice(0,86)
