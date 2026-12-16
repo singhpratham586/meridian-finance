@@ -8,6 +8,21 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_anomalies_use_filtered_row_offsets_and_reported_fields(self):
+        values = [8, 10, 10, 9, 11, 12, 9, 10, 100]
+        rows = [{}] + [dict(expense=n, revenue=30) for n in values]
+        hits = analyze(rows)["anomalies"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["index"], 9)
+        self.assertEqual(hits[0]["metric"], "expense")
+        self.assertGreater(hits[0]["score"], 3.5)
+
+    def test_flat_series_and_small_samples(self):
+        rows = [dict(value=100)] * 7
+        self.assertFalse(analyze(rows)["anomalies"])
+        self.assertFalse(analyze(rows * 2)["anomalies"])
+        self.assertEqual(analyze(rows + [dict(value=-800)])["anomalies"][0]["index"], 7)
+
     def test_breakdowns_preserve_blank_dimensions_and_weigh_ratios(self):
         rows = [dict(source=" Web ", revenue=100, expense=70),
                 dict(source="Web", revenue=200, expense=80),

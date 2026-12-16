@@ -92,13 +92,30 @@ def _totals(rows):
     return _derive({k: math.fsum(columns[k]) for k in METRICS if k in columns})
 
 
+def _outliers(metric, pairs, center):
+    """Absolute robust z-score, with a mean deviation fallback for ties."""
+    if len(pairs) < 8:
+        return []
+    deviations = [abs(value - center) for _, value in pairs]
+    scale = median(deviations) / .67448975
+    if not scale:
+        scale = math.fsum(deviations) / len(pairs) / .79788456
+    if not scale:
+        return []
+    return [
+        {"index": index, "metric": metric, "value": value, "score": deviation / scale}
+        for (index, value), deviation in zip(pairs, deviations)
+        if deviation > 3.5 * scale
+    ]
+
+
 def _statistics(rows):
     """Population measures over reported row values, with per-column counts."""
     series = {}
     for index, row in enumerate(rows):
         for name, amount in _derive({k: v for k, v in row.items() if k in METRICS}).items():
             series.setdefault(name, []).append((index, amount))
-    stats = {}
+    stats, anomalies = {}, []
     for key, pairs in series.items():
         data = [amount for index, amount in pairs]
         mean = math.fsum(data) / len(data)
@@ -108,7 +125,12 @@ def _statistics(rows):
             "mean": mean, "median": median(data), "variance": variance,
             "stddev": math.sqrt(variance),
         }
-    return stats
+        if key in METRICS:
+            observed = [(i, v) for i, v in pairs if key in rows[i]]
+            if observed:
+                anomalies.extend(_outliers(key, observed, median(v for _, v in observed)))
+    anomalies.sort(key=lambda item: item["score"], reverse=True)
+    return stats, anomalies
 
 
 GRAINS = {"year": 1, "quarter": 4, "month": 12}
@@ -223,7 +245,7 @@ def analyze(rows, grain="month"):
         warnings.append("Profit is revenue minus reported expenses. Verify all costs are included.")
     if "roi" in totals:
         warnings.append("ROI uses profit divided by total reported investment.")
-    stats = _statistics(rows)
+    stats, anomalies = _statistics(rows)
     grain = grain if grain in GRAINS else "month"
     keys, periods, changes = _timeline(rows, grain)
     missing = sum("date" not in row for row in rows)
@@ -233,8 +255,20 @@ def analyze(rows, grain="month"):
         warnings.append("Gaps in dates are not counted as zero activity.")
     breakdowns = _breakdowns(rows)
     insights = list(_drivers(totals, breakdowns))
+    if anomalies:
+        top = anomalies[0]
+        metric = top["metric"]
+        count = len({p["index"] for p in anomalies})
+        insights.append(_insight(
+            f"Unusual entries in {count:,} {'row' if count == 1 else 'rows'}",
+            f"Check the {_name(metric).lower()} of {_fmt(top['value'])} on filtered row "
+            f"{top['index'] + 1:,}. Confirm the amount against the original document.",
+            f"Distance from the median is {top['score']:.1f} robust standard deviations. "
+            "Cutoff 3.5, using scaled median absolute deviation or mean deviation for ties.",
+            "negative",
+        ))
     return {
-        "breakdowns": breakdowns, "insights": insights,
+        "breakdowns": breakdowns, "insights": insights, "anomalies": anomalies,
         "totals": totals, "warnings": warnings, "stats": stats,
         "periods": periods, "changes": changes,
     }
