@@ -6,6 +6,8 @@ export type Metrics = Record<string, number>
 export type Insight = {title:string;detail:string;evidence:string;kind:'neutral'|'positive'|'negative'}
 export type Projection = {period:string;value:number;low:number;high:number}
 export type Result = {
+  sites?:Metrics
+  trend?:{start:string;end:string;value:number}[]
   totals:Metrics
   changes:Metrics
   periods:Array<{period:string} & Record<string,string|number>>
@@ -20,3 +22,4 @@ export type Result = {
 }
 export type Answer = {answer:string;table?:Row[];chart?:{label:string;value:number}[];metric?:string}
 export type Page = 'globe'|'overview'|'analytics'|'forecast'|'explorer'|'copilot'|'reports'|'settings'|'upload'
+

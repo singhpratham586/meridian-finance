@@ -1,3 +1,4 @@
+import atlas from '../engine/atlas.py?raw'
 import code from '../engine/finance.py?raw'
 import type { PyodideInterface } from 'pyodide'
 
@@ -5,7 +6,7 @@ async function load():Promise<PyodideInterface> {
   const indexURL = new URL('/runtime/', self.location.origin).href
   const {loadPyodide} = await import(/* @vite-ignore */ indexURL+'pyodide.mjs')
   const py = await loadPyodide({indexURL})
-  py.runPython(code)
+  py.runPython(code + '\n' + atlas)
   py.runPython(`
 import json
 def compute(payload):
@@ -13,7 +14,7 @@ def compute(payload):
     if job.get('question'):
         answer = ask(job['rows'], job['question'], job['grain'])
     else:
-        answer = analyze(job['rows'], job['grain'])
+        answer = atlas(job['rows'], job['grain'])
     return json.dumps(answer, allow_nan=False)
 `)
   return py
@@ -33,3 +34,4 @@ self.onmessage = async ({data})=>{
     self.postMessage({id:data.id,error:'Calculation failed. Check numeric columns and try again.'})
   }
 }
+
