@@ -1,0 +1,33 @@
+.tools{max-width:1180px;display:grid;gap:18px}
+.tools section.panel{display:grid;gap:19px;padding:clamp(18px,2.3vw,36px);overflow:hidden;grid-template-columns:minmax(0,1fr)}
+.tools h2,.actionRow,.tools form,.chatHeader,.suggestions,.dialogTitle{display:flex;align-items:center;gap:12px}
+.tools h2,.tools p,.tools span,.tools strong{overflow-wrap:anywhere}
+.tools h2 svg,.chatHeader svg{color:var(--accent)}
+.tools p{line-height:1.65}
+.tools form{align-items:end}
+.tools form input,.tools form label{flex:1;min-width:0}
+.tools label{display:grid;gap:9px;font-size:.875rem}
+.settingsView{max-width:740px}
+.actionRow,.suggestions{flex-wrap:wrap;gap:9px}
+.actionRow select{max-width:100%}
+.tableScroll{max-width:100%;overflow:auto}
+.tools table{border-collapse:collapse;width:100%;font:400 .87rem var(--mono)}
+.tools td,.tools th{padding:12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tools td:first-child,.tools th:first-child{text-align:left}
+.tools th{color:var(--muted);font-weight:500;background:var(--soft)}
+.chat{padding:clamp(14px,2vw,28px);grid-template-columns:minmax(0,1fr);height:calc(100dvh - 130px);min-height:530px;grid-template-rows:auto 1fr auto auto}
+.chatHeader{color:var(--muted);font:400 .813rem var(--mono);padding-bottom:18px;border-bottom:1px solid var(--line)}
+.chatHeader span:last-child{margin-left:auto;text-align:right}
+.chatBody{overflow:auto;padding:0 1%}
+.welcome{max-width:640px;text-align:center;margin:7vh auto 1rem}
+.welcome h2{font-size:clamp(1.35rem,2.4vw,2.25rem);display:block;margin:16px 0}
+.exchange{display:grid;gap:16px;margin:6px auto 32px;grid-template-columns:minmax(0,1fr);max-width:900px}
+.question{justify-self:end;max-width:90%;background:var(--soft);padding:12px 18px;border-radius:14px 14px 2px 14px}
+.exchange summary{font-size:.85rem;cursor:pointer;color:var(--muted)}
+.suggestions .btn{white-space:normal;height:auto;font-size:.79rem;padding:8px 12px}
+.chat form input{height:44px}
+.chat form .btn{min-height:44px}
+.botbar{display:grid;gap:10px;align-items:center;grid-template-columns:minmax(70px,22%) 1fr minmax(80px,auto);font:400 .8rem var(--mono)}
+.botbar i{height:10px;mask-image:repeating-linear-gradient(to right,black 0 5px,transparent 5px 7px)}
+@media(max-width:720px){.chat{height:auto;min-height:440px}.suggestions{flex-wrap:nowrap;overflow:auto}.suggestions .btn{flex-shrink:0}.chatBody{max-height:65vh}.chatHeader{font-size:.74rem}.chat form{gap:6px}}
+@media print{.tools>.noPrint,.tools section.noPrint{display:none!important}.tools{display:block}.tools .panel{margin-bottom:18px}}

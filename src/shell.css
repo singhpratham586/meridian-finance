@@ -82,3 +82,6 @@ footer b{height:13px;border-left:1px solid var(--line)}
  .workspace{padding:0}.sidebar,.topbar,.filterset,.rightNav,.dataset,.noPrint{display:none!important}
  .panel{break-inside:avoid}body{print-color-adjust:exact}
 }
+dialog.records{width:min(1120px,94vw);max-height:87dvh;color:var(--text);padding:20px}
+dialog.records::backdrop{background:rgb(0 0 0 / .7);backdrop-filter:blur(4px)}
+.dialogTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;overflow-wrap:anywhere}
