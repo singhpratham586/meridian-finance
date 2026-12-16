@@ -37,13 +37,41 @@ def _clean(rows):
     return clean, ignored
 
 
+PERCENT = ("margin", "gross_margin", "roi", "expense_ratio")
+
+
+def _derive(values):
+    """Use ratios of sums. Reported profit figures take precedence."""
+    amounts = dict(values)
+    for result, left, right in (
+        ("profit", "revenue", "expense"),
+        ("gross_profit", "revenue", "cogs"),
+        ("cash_flow", "inflow", "outflow"),
+        ("budget_variance", "expense", "budget"),
+    ):
+        if result not in amounts and left in amounts and right in amounts:
+            amounts[result] = amounts[left] - amounts[right]
+
+    for result, numerator, denominator in (
+        ("margin", "profit", "revenue"),
+        ("gross_margin", "gross_profit", "revenue"),
+        ("roi", "profit", "investment"),
+        ("expense_ratio", "expense", "revenue"),
+    ):
+        if numerator in amounts and amounts.get(denominator):
+            ratio = 100 * amounts[numerator] / amounts[denominator]
+            if _number(ratio):
+                amounts[result] = ratio
+    return amounts
+
+
 def _totals(rows):
     columns = {}
     for row in rows:
         for key, value in row.items():
             if key in METRICS:
                 columns.setdefault(key, []).append(value)
-    return {k: math.fsum(columns[k]) for k in METRICS if k in columns}
+    return _derive({k: math.fsum(columns[k]) for k in METRICS if k in columns})
 
 
 def analyze(rows, grain="month"):
@@ -53,4 +81,8 @@ def analyze(rows, grain="month"):
     if ignored:
         warnings.append(f"Excluded {ignored:,} invalid or out-of-range entries.")
     totals = _totals(rows)
+    if "profit" in totals and not any("profit" in row for row in rows):
+        warnings.append("Profit is revenue minus reported expenses. Verify all costs are included.")
+    if "roi" in totals:
+        warnings.append("ROI uses profit divided by total reported investment.")
     return {"totals": totals, "warnings": warnings}
