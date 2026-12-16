@@ -1,0 +1,55 @@
+.imp {min-width:0;color:var(--text);font:400 .9rem/1.5 var(--sans)}
+.imp-row,.imp-row p,.imp-name,.imp-error,.imp-check,.imp-notes {display:flex;align-items:center;gap:.65rem}
+.imp-row {justify-content:space-between;flex-wrap:wrap;row-gap:.85rem}
+.imp-row p,.imp-row h2,.imp-notes p {margin:0}
+.imp-row p,.imp-notes {color:var(--muted)}
+.imp-row h2 {font:500 1rem/1.4 var(--mono)}
+.imp-row svg,.imp-error svg,.imp-notes svg {flex:none}
+.imp-landing,.imp-review,.imp-review fieldset {display:grid;gap:1.1rem;grid-template-columns:minmax(0,1fr)}
+.imp-landing {max-width:66rem;margin:clamp(1rem,6vh,5rem) auto}
+.imp-drop.panel {width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;min-height:clamp(22rem,48vh,38rem);color:var(--text);padding:2rem 1rem;background-color:var(--panel);background-image:radial-gradient(var(--line) .8px,transparent 1px);background-size:17px 17px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);transition:background-color .18s,border-color .18s;cursor:pointer;overflow-wrap:anywhere}
+.imp-drop > * {pointer-events:none}
+.imp-drop strong {font:500 clamp(1.1rem,2.5vw,1.5rem)/1.3 var(--mono);letter-spacing:-.04em}
+.imp-drop span:not(.btn) {font:400 .875rem/1.6 var(--mono);color:var(--muted)}
+.imp-drop .btn {margin-top:.8rem}
+.imp-ledger {width:6.5rem;margin-bottom:1rem;transition:transform .2s}
+.imp-drop:hover,.imp-drop.imp-over {border-color:var(--accent);background-color:var(--soft)}
+.imp-drop:hover .imp-ledger,.imp-drop.imp-over .imp-ledger {transform:translateY(-4px)}
+.imp-error.panel {padding:.8rem 1rem;color:var(--red)}
+.imp-spin {animation:imp-rotate 1.2s linear infinite;margin-bottom:.75rem}
+@keyframes imp-rotate {to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce) {.imp-spin {animation:none}.imp-ledger {transition:none}}
+.imp-name {min-width:0;font:500 .95rem/1.5 var(--mono)}
+.imp-name strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-name svg {color:var(--accent)}
+.imp-review fieldset {border:0;padding:0;min-width:0;margin:0}
+.imp-options {display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+.imp-options label {display:grid;gap:.4rem;font-size:.875rem;color:var(--muted);min-width:0}
+.imp-options :is(input,select) {width:100%;min-width:0;color:var(--text)}
+.imp-options select:disabled {opacity:.85}
+.imp-profile dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:1.1rem .45rem;padding:1.1rem;margin:0}
+.imp-profile dt,.imp-quiet,.imp-confirm span {color:var(--muted)}
+.imp-profile dd {font:500 1.35rem/1.3 var(--mono);margin:.35rem 0 0}
+.imp-warn,.imp-notes svg {color:var(--accent)}
+.imp-check,.imp-notes {padding:.8rem 1rem;border-top:1px solid var(--line)}
+.imp-notes {align-items:flex-start;font-size:.875rem;line-height:1.55}
+.imp-notes svg {margin-top:.15rem}
+.imp-check input {margin:0;width:1rem;height:1rem;accent-color:var(--accent)}
+.imp-columns > .imp-row {padding:.85rem 1rem}
+.imp-grid {overflow:auto;max-height:min(60vh,42rem);scrollbar-color:var(--line) transparent}
+.imp-grid table {border-collapse:separate;width:100%;border-spacing:0;font:400 .875rem/1.45 var(--mono);white-space:nowrap;text-align:left}
+.imp-grid :is(td,th) {padding:.65rem 1rem;border-top:1px solid var(--line);max-width:16rem;overflow:hidden;text-overflow:ellipsis;font-weight:400;text-align:left}
+.imp-grid thead th {position:sticky;top:0;z-index:1;color:var(--muted);background:var(--soft);font-size:.8125rem}
+.imp-grid tbody tr:hover {background-color:var(--soft)}
+.imp-grid select {width:13rem;max-width:60vw}
+.imp-grid select[aria-invalid=true] {border-color:var(--red)}
+.imp-confirm {padding-bottom:1rem}
+.imp-confirm span {font:400 .875rem var(--mono)}
+.imp-confirm .btn:disabled {opacity:.5;cursor:not-allowed}
+@media (max-width:38rem) {
+  .imp-profile dl {grid-template-columns:1fr 1fr}
+  .imp-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .imp-grid :is(td,th) {max-width:11.5rem;padding:.6rem}
+  .imp-grid select {width:10rem}
+  .imp-confirm .btn {width:100%}
+}
