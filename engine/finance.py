@@ -521,6 +521,71 @@ def _fact(report, metric, stat):
     }
 
 
+DIMENSION_WORDS = {
+    "department": r"departments?|teams?|divisions?|dept|business units?",
+    "category": r"categor(?:y|ies)|segments?|products?",
+    "region": r"regions?|countries|country|markets?|geograph(?:y|ies)",
+    "source": r"sources?|customers?|clients?|channels?|vendors?",
+}
+
+
+def _group_choice(report, metric):
+    order = ("source", "category", "region", "department") if metric == "revenue" else (
+        "department", "category", "region", "source")
+    for dim in order:
+        if len(_rank(report["breakdowns"][dim], metric)) > 1:
+            return dim
+    return None
+
+
+def _allocation(report, metric, dimension, query, savings):
+    dimension = dimension or _group_choice(report, metric)
+    if not dimension:
+        return {"answer": f"Map a source, category, department or region to break down {_name(metric).lower()}."}
+    descending = not re.search(r"lowest|bottom|least|smallest|underperform", query)
+    groups = _rank(report["breakdowns"][dimension], metric, descending)
+    if not groups:
+        return {"answer": f"No {dimension} groups contain {_name(metric).lower()} in this selection."}
+    lead = groups[0]
+    words = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10}
+    match = re.search(r"\b(?:top|bottom)\s+(\d{1,3}|one|two|three|four|five|ten)\b", query)
+    limit = 10
+    if match:
+        token = match[1]
+        limit = min(25, max(1, int(token) if token.isdecimal() else words[token]))
+    rank = "highest" if descending else "lowest"
+    text = (f"{lead['label']} has the {rank} {_name(metric).lower()} by {dimension} "
+            f"at {_fmt(lead[metric], metric)} across {lead['count']:,} filtered "
+            f"{'row' if lead['count'] == 1 else 'rows'}.")
+    if savings:
+        text += (" Review this group's recurring charges and vendor terms first. "
+                 "The records do not establish how much can be saved.")
+    if len(groups) > limit:
+        text += f" Showing {limit} of {len(groups):,} groups."
+    return {
+        "answer": text, "metric": metric,
+        "table": [{_name(dimension): g["label"], _name(metric): g[metric]} for g in groups[:limit]],
+        "chart": [{"label": g["label"], "value": g[metric]} for g in groups[:limit]],
+    }
+
+
+def _unusual(report, metric):
+    hits = [h for h in report["anomalies"] if not metric or h["metric"] == metric]
+    if not hits:
+        return {"answer": "No reported values passed the anomaly threshold. The test needs "
+                          "at least eight observations per measure and checks for unusually "
+                          "large deviations from the median."}
+    count = len({h["index"] for h in hits})
+    return {
+        "answer": f"Flagged {len(hits):,} unusual {'value' if len(hits) == 1 else 'values'} "
+                  f"in {count:,} filtered {'row' if count == 1 else 'rows'}. "
+                  "The score measures distance from the median in robust standard deviations. "
+                  "Review scores above 3.5 against source documents. Showing up to 10 values.",
+        "table": [{"Row": h["index"] + 1, "Metric": _name(h["metric"]),
+                   "Amount": h["value"], "Score": round(h["score"], 2)} for h in hits[:10]],
+    }
+
+
 def ask(rows, question, grain="month"):
     """Resolve a financial question to an allowlisted operation over the current rows."""
     query = " ".join(str(question)[:1024].casefold().split())
@@ -531,6 +596,21 @@ def ask(rows, question, grain="month"):
     metric = _find(query, METRIC_WORDS)
     if metric and metric not in totals:
         return {"answer": f"{_name(metric)} is unavailable from the mapped values in this selection."}
+    if re.search(r"unusual|abnormal|anomal|outlier|suspicious", query):
+        return _unusual(report, metric)
+    savings = bool(re.search(r"\b(?:cut|save|reduce|lower|trim|saving|savings|optimi[sz]e)\b", query))
+    dimension = _find(query, DIMENSION_WORDS)
+    if dimension or savings or re.search(r"breakdown|break down|distribution|drivers?|top \d+", query):
+        if not metric:
+            if savings:
+                metric = "expense"
+            elif "underperform" in query:
+                metric = "margin"
+            else:
+                metric = next(k for k in PRIORITY if k in totals)
+        if metric not in totals:
+            return {"answer": f"No {_name(metric).lower()} is available for this breakdown."}
+        return _allocation(report, metric, dimension, query, savings)
     if metric:
         return _fact(report, metric, _find(query, STAT_WORDS))
     if re.search(r"summari[sz]|summary|overview|report|highlights|performance|insight", query):

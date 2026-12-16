@@ -8,6 +8,27 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_copilot_ranking_and_spend_review(self):
+        from engine.finance import ask
+        rows = [dict(department="Marketing", expense=70, revenue=i, source=str(i))
+                for i in range(7)]
+        rows.append(dict(department="Product", expense=100))
+        self.assertIn("Marketing", ask(rows, "Which department has the highest expenditure?")["answer"])
+        chart = ask(rows, "Show expense by department")["chart"]
+        self.assertEqual(chart[0], {"label": "Marketing", "value": 490})
+        top = ask(rows, "What are my top five revenue sources?")
+        self.assertEqual([r["value"] for r in top["chart"]], [6, 5, 4, 3, 2])
+        self.assertIn("490", ask(rows, "Where can the company reduce expenses?")["answer"])
+        self.assertIn("No region", ask(rows, "Revenue by region")["answer"])
+
+    def test_copilot_transaction_lookup_stays_grounded(self):
+        from engine.finance import ask
+        rows = [{"amount": x} for x in [9, 10, 900, 12, 13, 12, 11, 13, 13, 11]]
+        answer = ask(rows, "Identify unusual transactions.")
+        self.assertEqual(answer["table"][0]["Row"], 3)
+        self.assertEqual(answer["table"][0]["Amount"], 900)
+        self.assertIn("No reported", ask(rows[:2], "Find anomalies")["answer"])
+
     def test_copilot_summary_stats_and_missing_metrics(self):
         from engine.finance import ask
         rows = [dict(revenue=20), dict(revenue=40), dict(revenue=60)]
