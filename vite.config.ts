@@ -11,6 +11,9 @@ export default defineConfig({
   plugins:[react()],
   optimizeDeps:{include:['@e965/xlsx','pptxgenjs','echarts/core','echarts/charts','echarts/renderers','echarts/components']},
   worker:{format:'es'},
-  build:{target:'es2022',chunkSizeWarningLimit:1150},
+  build:{
+    target:'es2022',chunkSizeWarningLimit:1150,
+    rollupOptions:{input:{dashboard:'index.html',pipeline:'pipeline/index.html'}},
+  },
   server:{host:'127.0.0.1'},
 })

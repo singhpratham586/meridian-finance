@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="284" viewBox="0 0 1200 284" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">Meridian financial data pipeline</title>
+  <desc id="flow-desc">Read a file, map the columns, filter the rows, calculate metrics with Python, then explore charts and reports. Processing stays in the browser.</desc>
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <rect x="9" y="9" width="2" height="2" fill="#272a2e"/>
+    </pattern>
+    <linearGradient id="surface" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#1c1f22"/><stop offset="1" stop-color="#101113"/>
+    </linearGradient>
+    <linearGradient id="pulse">
+      <stop stop-color="#ff6e28" stop-opacity="0"/><stop offset="1" stop-color="#ff823d"/>
+    </linearGradient>
+    <g id="frame">
+      <rect x="-56" y="-56" width="112" height="112" rx="16" fill="url(#surface)" stroke="#45474b" stroke-width="2"/>
+      <path d="M-37-63h74M-37 63h74" stroke="#373a3d" stroke-dasharray="3 6" stroke-width="3"/>
+    </g>
+    <g id="wire">
+      <path d="M-64 0H64" stroke="#61402e" stroke-width="2"/>
+      <path d="M-64 0H64" stroke="#f97530" stroke-width="2" stroke-dasharray="2 6"/>
+      <g class="packet">
+        <rect x="-35" y="-2" width="35" height="4" fill="url(#pulse)"/>
+        <rect x="-4" y="-4" width="8" height="8" fill="#ff873d"/>
+        <rect x="-2" y="-2" width="4" height="4" fill="#fff0c7"/>
+      </g>
+      <path d="M43-6l7 6-7 6" fill="none" stroke="#ff8b50" stroke-width="2.5"/>
+    </g>
+    <style>
+      .cap{font:600 24px Arial,Helvetica,sans-serif;fill:#f2f4f6;text-anchor:middle}
+      .sub{font:17px 'Courier New',monospace;fill:#aeb3bc;text-anchor:middle}
+      .packet{animation:pass 1.8s linear infinite}
+      .signal{animation:glow 2.4s ease-in-out infinite}
+      @keyframes pass{
+        0%{transform:translateX(-58px);opacity:0}
+        15%,78%{opacity:1}
+        100%{transform:translateX(60px);opacity:0}
+      }
+      @keyframes glow{0%,100%{opacity:.48}50%{opacity:1}}
+      @media (prefers-reduced-motion:reduce){.packet,.signal{animation:none}}
+    </style>
+  </defs>
+  <rect width="1200" height="284" rx="16" fill="#090a0c"/>
+  <rect x="1" y="1" width="1198" height="282" rx="15" fill="url(#dots)" stroke="#303236" stroke-width="2"/>
+  <path d="M23 30h14m-7-7v14m1133-7h14m-7-7v14M23 254h14m-7-7v14m1133-7h14m-7-7v14" fill="none" stroke="#54575e" stroke-width="2"/>
+  <g transform="translate(0 106)">
+    <use href="#wire" x="240"/><use href="#wire" x="480"/><use href="#wire" x="720"/><use href="#wire" x="960"/>
+    <g transform="translate(120 0)">
+      <use href="#frame"/>
+      <path d="M-23-32H9L25-16V32H-23Z M9-32V-16H25" fill="none" stroke="#e7eaed" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M-14-6h30M-14 4h30M-14 14h30" stroke="#b2b9c0" stroke-width="4"/>
+      <path d="M-14-6h9M-14 4h9M-14 14h9" stroke="#ff7c35" stroke-width="4"/>
+      <text class="cap" y="103">Read file</text><text class="sub" y="134">CSV · XLSX · XLS</text>
+    </g>
+    <g transform="translate(360 0)">
+      <use href="#frame"/>
+      <path d="M-25-22H-7Q0-22 0-14V14Q0 22 8 22H25M-25 0H25M-25 22H-15Q-10 22-10 16V-15Q-10-22-3-22H25" fill="none" stroke="#9fa5ac" stroke-width="2.5"/>
+      <path d="M-35-22h14M-35 0h14M-35 22h14" stroke="#f2f3f5" stroke-width="12"/>
+      <path d="M20-22h14M20 0h14M20 22h14" stroke="#ff7c35" stroke-width="12"/>
+      <text class="cap" y="103">Map columns</text><text class="sub" y="134">Types · Currency</text>
+    </g>
+    <g transform="translate(600 0)">
+      <use href="#frame"/>
+      <path d="M-31-25H31L7 3V22L-7 30V3Z" fill="none" stroke="#f2f3f5" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M-16-15h32M-9-7H9M-3 2H3" stroke="#ff7c35" stroke-width="4"/>
+      <text class="cap" y="103">Filter rows</text><text class="sub" y="134">Dates · Groups</text>
+    </g>
+    <g transform="translate(840 0)">
+      <use href="#frame"/>
+      <rect class="signal" x="-56" y="-56" width="112" height="112" rx="16" fill="none" stroke="#ff792e" stroke-width="2"/>
+      <path d="M-18-34v68M-6-34v68M6-34v68M18-34v68M-34-18h68M-34-6h68M-34 6h68M-34 18h68" stroke="#b1b5bb" stroke-width="4"/>
+      <rect x="-25" y="-25" width="50" height="50" rx="4" fill="#17191b" stroke="#ff7c35" stroke-width="3"/>
+      <path d="M12-8v-6H-12L0 0-12 14H12V8" fill="none" stroke="#ff8843" stroke-width="4" stroke-linejoin="round"/>
+      <text class="cap" y="103">Calculate</text><text class="sub" y="134">Local Python</text>
+    </g>
+    <g transform="translate(1080 0)">
+      <use href="#frame"/>
+      <path d="M-31-27H31V27H-31Z M-31-14H31" fill="none" stroke="#e7eaed" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M-19 17V6M-6 17V-4M7 17V1" stroke="#c7cbd1" stroke-width="7"/>
+      <path class="signal" d="M20 17V-7" stroke="#ff7c35" stroke-width="7"/>
+      <text class="cap" y="103">Explore</text><text class="sub" y="134">Charts · Reports</text>
+    </g>
+  </g>
+</svg>
