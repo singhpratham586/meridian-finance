@@ -5,6 +5,7 @@ Anything outside the metric allowlist is treated as a label, never as code.
 """
 
 import math
+import re
 from statistics import median
 from datetime import date
 from collections import defaultdict
@@ -463,3 +464,88 @@ def analyze(rows, grain="month"):
         "periods": periods, "changes": changes, "summary": summary,
         "forecast": _forecast(keys, periods, grain), "assumptions": ASSUMPTIONS,
     }
+
+
+# Ordered aliases favor specific measures such as gross profit over profit.
+METRIC_WORDS = {
+    "gross_margin": r"gross (?:profit )?margin",
+    "margin": r"(?:net |profit )?margin",
+    "gross_profit": r"gross profit",
+    "expense_ratio": r"expense ratio",
+    "roi": r"roi|return on investment",
+    "cogs": r"cogs|cost of goods(?: sold)?|cost of sales",
+    "opex": r"opex|operating (?:expense|cost)s?",
+    "budget_variance": r"budget variance|budget vs\.? actual|over budget",
+    "inflow": r"(?:cash )?inflows?|credits?",
+    "outflow": r"(?:cash )?outflows?|debits?",
+    "cash_flow": r"cash ?flow",
+    "profit": r"profit(?:s|ability)?|net income|earnings|bottom line",
+    "revenue": r"sales|revenue|income|turnover|top line",
+    "expense": r"expenses?|expenditures?|costs?|spend(?:ing)?",
+    "budget": r"budgets?",
+    "payable": r"payables?",
+    "receivable": r"receivables?",
+    "investment": r"investments?",
+    "amount": r"amounts?",
+    "value": r"values?",
+}
+STAT_WORDS = {
+    "median": r"median", "mean": r"mean|average|avg", "stddev": r"standard deviation|stddev",
+    "variance": r"variance", "count": r"count|how many", "max": r"maximum|max",
+    "min": r"minimum|min",
+}
+
+
+def _find(query, choices):
+    for key, pattern in choices.items():
+        if re.search(r"\b(?:" + pattern + r")\b", query):
+            return key
+    return None
+
+
+def _fact(report, metric, stat):
+    if not stat:
+        value = report["totals"][metric]
+        text = f"{_name(metric)} is {_fmt(value, metric)} for the filtered selection."
+        if metric == "budget_variance":
+            text += " This is actual expense minus the expense budget."
+        return {"answer": text, "metric": metric}
+    stats = report["stats"].get(metric)
+    if not stats:
+        return {"answer": "A total is available, but no individual rows support that statistic."}
+    suffix = None if stat in ("count", "variance") else metric
+    return {
+        "answer": f"{_name(metric)} {_name(stat).lower()} is {_fmt(stats[stat], suffix)} "
+                  f"across {stats['count']:,} reported values. Statistics use the full population.",
+        "metric": metric, "table": [stats],
+    }
+
+
+def ask(rows, question, grain="month"):
+    """Resolve a financial question to an allowlisted operation over the current rows."""
+    query = " ".join(str(question)[:1024].casefold().split())
+    report = analyze(rows, grain)
+    totals = report["totals"]
+    if not totals:
+        return {"answer": report["summary"]}
+    metric = _find(query, METRIC_WORDS)
+    if metric and metric not in totals:
+        return {"answer": f"{_name(metric)} is unavailable from the mapped values in this selection."}
+    if metric:
+        return _fact(report, metric, _find(query, STAT_WORDS))
+    if re.search(r"summari[sz]|summary|overview|report|highlights|performance|insight", query):
+        return {
+            "answer": " ".join([report["summary"]] + [i["detail"] for i in report["insights"][:2]]),
+            "table": [{"Metric": _name(k), "Total": _fmt(v, k)} for k, v in totals.items()],
+        }
+    if re.search(r"risk|concern|alert|warning", query):
+        risks = [i for i in report["insights"] if i["kind"] == "negative"]
+        return {"answer": " ".join(i["detail"] for i in risks)
+                or "No risk rule triggered for these records. Check coverage before drawing conclusions."}
+    if re.search(r"correlat|seasonal|relationship", query):
+        word = "seasonality" if "season" in query else "correlation"
+        match = next((i for i in report["insights"] if word in i["title"]), None)
+        return {"answer": f"{match['detail']} {match['evidence']}" if match else
+                f"No supported {word} pattern met the evidence threshold in this selection."}
+    return {"answer": "Ask for a summary, a change over time, an expense breakdown or a forecast. "
+                      "Available measures include " + ", ".join(_name(k) for k in list(totals)[:5]) + "."}

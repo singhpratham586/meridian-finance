@@ -8,6 +8,15 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_copilot_summary_stats_and_missing_metrics(self):
+        from engine.finance import ask
+        rows = [dict(revenue=20), dict(revenue=40), dict(revenue=60)]
+        self.assertIn("120", ask(rows, "Summarize this dataset")["answer"])
+        self.assertIn("40", ask(rows, "What is average revenue?")["answer"])
+        self.assertIn("unavailable", ask(rows, "What is gross profit?")["answer"])
+        self.assertNotIn("table", ask(rows, "unrelated question"))
+        self.assertIn("No usable", ask([], "summary")["answer"])
+
     def test_forecast_tracks_linear_trend_and_rolls_into_new_year(self):
         rows = [dict(date=f"2025-{t+7:02}-01", revenue=100+t*5, expense=50,
                      inflow=5*t, outflow=10) for t in range(6)]
