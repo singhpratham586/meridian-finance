@@ -8,6 +8,22 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_breakdowns_preserve_blank_dimensions_and_weigh_ratios(self):
+        rows = [dict(source=" Web ", revenue=100, expense=70),
+                dict(source="Web", revenue=200, expense=80),
+                dict(revenue=100, expense=10)]
+        result = analyze(rows)
+        sources = result["breakdowns"]["source"]
+        self.assertEqual(sources[0]["margin"], 50)
+        self.assertEqual(sources[0]["count"], 2)
+        self.assertEqual(sources[1]["label"], "Unassigned")
+        self.assertEqual(result["breakdowns"]["category"], [])
+        self.assertTrue(any("75.0%" in entry["detail"] for entry in result["insights"]))
+
+    def test_unknowns_do_not_merge_with_literal_unassigned(self):
+        result = analyze([dict(department="Unassigned", value=12), dict(value=6)])
+        self.assertEqual(len(result["breakdowns"]["department"]), 2)
+
     def test_calendar_boundaries_and_explicit_date_gaps(self):
         rows = [{"date": d, "value": n} for d, n in [
             ("2024-02-29", 4), ("2023-12-27", 2), ("2024-02-28", 1),

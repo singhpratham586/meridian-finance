@@ -15,6 +15,9 @@ METRICS = (
 )
 
 
+DIMENSIONS = ("category", "department", "region", "source")
+
+
 def _number(value):
     # Guard strict JSON output and keep headroom for second-order statistics.
     return (type(value) in (int, float) and abs(value) <= 1e100
@@ -36,6 +39,10 @@ def _clean(rows):
                     copy[name] = value
                 elif value is not None:
                     ignored += 1
+            elif name in DIMENSIONS and isinstance(value, (str, int, float)):
+                label = str(value).strip()
+                if label:
+                    copy[name] = label
         raw_date = row.get("date")
         if isinstance(raw_date, str) and len(raw_date) == 10:
             try:
@@ -140,6 +147,71 @@ def _timeline(rows, grain):
     return keys, periods, changes
 
 
+def _breakdowns(rows):
+    result = {}
+    for dimension in DIMENSIONS:
+        groups = defaultdict(list)
+        for row in rows:
+            groups[row.get(dimension)].append(row)
+        if not any(groups):
+            result[dimension] = []
+            continue
+        missing = "Unassigned"
+        while missing in groups:
+            missing += " (blank)"
+        result[dimension] = [
+            {"label": label or missing, "count": len(items), **_totals(items)}
+            for label, items in groups.items()
+        ]
+    return result
+
+
+def _name(metric):
+    return {"roi": "ROI", "cogs": "Cost of goods sold", "opex": "Operating expenses",
+            "cash_flow": "Net cash flow"}.get(metric, metric.replace("_", " ").capitalize())
+
+
+def _fmt(value, metric=None):
+    number = f"{value:,.2f}".rstrip("0").rstrip(".")
+    if value and abs(value) < .005:
+        number = f"{value:.3g}"
+    return number + ("%" if metric in PERCENT else "")
+
+
+def _rank(groups, metric, descending=True):
+    return sorted((g for g in groups if metric in g),
+                  key=lambda g: g[metric], reverse=descending)
+
+
+def _insight(title, detail, evidence, kind="neutral"):
+    return {"title": title, "detail": detail, "evidence": evidence, "kind": kind}
+
+
+def _drivers(totals, breakdowns):
+    for metric, order in (
+        ("revenue", ("source", "category", "region", "department")),
+        ("expense", ("department", "category", "region", "source")),
+    ):
+        if totals.get(metric, 0) <= 0:
+            continue
+        for dimension in order:
+            groups = _rank(breakdowns[dimension], metric)
+            if len(groups) < 2 or groups[-1][metric] < 0:
+                continue
+            top = groups[0]
+            share = top[metric] / totals[metric] * 100
+            action = ("Review its largest recurring charges for potential savings."
+                      if metric == "expense" else "Review exposure to this concentration."
+                      if share > 50 else "Compare its mix with lower-ranked groups.")
+            yield _insight(
+                f"{_name(metric)} by {dimension}",
+                f"{top['label']} accounts for {share:.1f}% of {metric}. {action}",
+                f"{_fmt(top[metric])} divided by {_fmt(totals[metric])} in total {metric}, "
+                f"across {len(groups)} groups.",
+            )
+            break
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -159,7 +231,10 @@ def analyze(rows, grain="month"):
         warnings.append(f"Excluded {missing:,} undated rows from time comparisons only.")
     if keys and keys[-1] - keys[0] + 1 > len(keys):
         warnings.append("Gaps in dates are not counted as zero activity.")
+    breakdowns = _breakdowns(rows)
+    insights = list(_drivers(totals, breakdowns))
     return {
+        "breakdowns": breakdowns, "insights": insights,
         "totals": totals, "warnings": warnings, "stats": stats,
         "periods": periods, "changes": changes,
     }
