@@ -5,6 +5,7 @@ Anything outside the metric allowlist is treated as a label, never as code.
 """
 
 import math
+from statistics import median
 
 METRICS = (
     "revenue", "expense", "profit", "cogs", "inflow", "outflow", "budget",
@@ -74,6 +75,25 @@ def _totals(rows):
     return _derive({k: math.fsum(columns[k]) for k in METRICS if k in columns})
 
 
+def _statistics(rows):
+    """Population measures over reported row values, with per-column counts."""
+    series = {}
+    for index, row in enumerate(rows):
+        for name, amount in _derive({k: v for k, v in row.items() if k in METRICS}).items():
+            series.setdefault(name, []).append((index, amount))
+    stats = {}
+    for key, pairs in series.items():
+        data = [amount for index, amount in pairs]
+        mean = math.fsum(data) / len(data)
+        variance = math.fsum((v - mean)**2 for v in data) / len(data)
+        stats[key] = {
+            "count": len(data), "min": min(data), "max": max(data),
+            "mean": mean, "median": median(data), "variance": variance,
+            "stddev": math.sqrt(variance),
+        }
+    return stats
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -85,4 +105,5 @@ def analyze(rows, grain="month"):
         warnings.append("Profit is revenue minus reported expenses. Verify all costs are included.")
     if "roi" in totals:
         warnings.append("ROI uses profit divided by total reported investment.")
-    return {"totals": totals, "warnings": warnings}
+    stats = _statistics(rows)
+    return {"totals": totals, "warnings": warnings, "stats": stats}

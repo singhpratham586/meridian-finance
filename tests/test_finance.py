@@ -8,6 +8,18 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_population_statistics_count_only_valid_observations(self):
+        data = [{"revenue": v} for v in [1, 2, 3, 4, None]]
+        data[0]["expense"] = 3
+        stats = analyze(data)["stats"]
+        self.assertEqual(stats["revenue"], {
+            "mean": 2.5, "median": 2.5, "variance": 1.25, "stddev": 1.25**.5,
+            "count": 4, "min": 1, "max": 4,
+        })
+        self.assertEqual(stats["profit"]["mean"], -2)
+        self.assertEqual(stats["profit"]["count"], 1)
+        self.assertEqual(stats["profit"]["stddev"], 0)
+
     def test_aggregate_ratios_are_weighted_and_reported_profit_wins(self):
         rows = [dict(revenue=100, expense=70, budget=72, profit=25, investment=100),
                 dict(revenue=900, expense=195, budget=150, profit=675, investment=100)]
