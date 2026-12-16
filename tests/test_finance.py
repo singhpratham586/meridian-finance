@@ -4,12 +4,43 @@ import copy
 import json
 import unittest
 
-from engine.finance import analyze
+from engine.finance import analyze, ask
 
 
 class FinanceTests(unittest.TestCase):
+    def test_explicit_historical_periods_do_not_fall_back_to_all_rows(self):
+        rows = [dict(date="2024-01-02", revenue=17), dict(date="2025-01-02", revenue=20),
+                dict(date="2025-03-04", revenue=7), dict(date="2025-04-20", revenue=84)]
+        self.assertIn("is 27", ask(rows, "Revenue in Q1 2025")["answer"])
+        self.assertIn("is 20", ask(rows, "Revenue in January 2025")["answer"])
+        self.assertIn("is 7", ask(rows, "Revenue on 2025-03-04")["answer"])
+        self.assertIn("No usable", ask(rows, "Revenue for 2023")["answer"])
+        self.assertIn("filters", ask(rows, "Spend from 2023 to 2025")["answer"])
+
+    def test_budget_variance_is_not_the_statistical_variance(self):
+        rows = [dict(expense=10, budget=13), dict(expense=30, budget=22)]
+        self.assertIn("is 5", ask(rows, "Budget variance")["answer"])
+        self.assertIn("is 100", ask(rows, "Variance of expense")["answer"])
+
+    def test_currency_cancellation_does_not_create_false_budget_risk(self):
+        report = analyze([dict(expense=.1, budget=.3), dict(expense=.2)])
+        self.assertEqual(report["totals"]["budget_variance"], 0)
+        self.assertNotIn("margin", analyze([dict(revenue=v, expense=2)
+                                            for v in (.1, .2, -.3)])["totals"])
+
+    def test_mixed_reported_and_derived_profit_reconciles(self):
+        rows = [dict(profit=30, revenue=100, expense=60, region="A"),
+                dict(revenue=80, expense=60, region="B")]
+        report = analyze(rows)
+        self.assertEqual(report["totals"]["profit"], 50)
+        self.assertEqual(sum(g["profit"] for g in report["breakdowns"]["region"]), 50)
+        self.assertTrue(any("derived" in warning for warning in report["warnings"]))
+
+    def test_skewed_values_use_a_wider_upper_scale(self):
+        rows = [dict(amount=x) for x in [5, 6, 7, 7, 8, 8, 9, 10, 11, 20, 21, 22, 24, 26, 99]]
+        self.assertEqual([p["value"] for p in analyze(rows)["anomalies"]], [99])
+
     def test_change_analysis_does_not_assume_direction_or_causality(self):
-        from engine.finance import ask
         rows = [dict(date=f"2025-0{month}-01", revenue=amount, source=group)
                 for month, amount, group in [(3, 50, "Store"), (3, 50, "Web"),
                                              (4, 50, "Store"), (4, 75, "Web")]]
@@ -20,7 +51,6 @@ class FinanceTests(unittest.TestCase):
         self.assertEqual(ask(rows, "Compare financial performance across quarters.")["chart"][1]["value"], 125)
 
     def test_quarterly_projection_can_sum_months_when_quarter_history_is_short(self):
-        from engine.finance import ask
         rows = [dict(date=f"2025-0{m}-01", revenue=m * 10) for m in range(1, 8)]
         answer = ask(rows, "What is the projected revenue for the next quarter?")
         self.assertIn("330", answer["answer"])
@@ -29,7 +59,6 @@ class FinanceTests(unittest.TestCase):
         self.assertIn("six consecutive", ask(rows[:4], "Forecast revenue")["answer"])
 
     def test_copilot_ranking_and_spend_review(self):
-        from engine.finance import ask
         rows = [dict(department="Marketing", expense=70, revenue=i, source=str(i))
                 for i in range(7)]
         rows.append(dict(department="Product", expense=100))
@@ -42,7 +71,6 @@ class FinanceTests(unittest.TestCase):
         self.assertIn("No region", ask(rows, "Revenue by region")["answer"])
 
     def test_copilot_transaction_lookup_stays_grounded(self):
-        from engine.finance import ask
         rows = [{"amount": x} for x in [9, 10, 900, 12, 13, 12, 11, 13, 13, 11]]
         answer = ask(rows, "Identify unusual transactions.")
         self.assertEqual(answer["table"][0]["Row"], 3)
@@ -50,7 +78,6 @@ class FinanceTests(unittest.TestCase):
         self.assertIn("No reported", ask(rows[:2], "Find anomalies")["answer"])
 
     def test_copilot_summary_stats_and_missing_metrics(self):
-        from engine.finance import ask
         rows = [dict(revenue=20), dict(revenue=40), dict(revenue=60)]
         self.assertIn("120", ask(rows, "Summarize this dataset")["answer"])
         self.assertIn("40", ask(rows, "What is average revenue?")["answer"])

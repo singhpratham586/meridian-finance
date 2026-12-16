@@ -6,6 +6,7 @@ Anything outside the metric allowlist is treated as a label, never as code.
 
 import math
 import re
+from decimal import Decimal
 from statistics import median
 from datetime import date
 from collections import defaultdict
@@ -16,7 +17,7 @@ METRICS = (
 )
 
 
-DIMENSIONS = ("category", "department", "region", "source")
+DIMENSIONS = ("category", "department", "region", "source", "city")
 
 
 def _number(value):
@@ -59,6 +60,13 @@ def _clean(rows):
 PERCENT = ("margin", "gross_margin", "roi", "expense_ratio")
 
 
+def _sum(values):
+    """Avoid artificial cents and false nonzero bases after floating-point cancellation."""
+    if all(type(item) is int for item in values):
+        return sum(values)
+    return float(sum((Decimal(str(item)) for item in values), Decimal(0)))
+
+
 def _derive(values):
     """Use ratios of sums. Reported profit figures take precedence."""
     amounts = dict(values)
@@ -69,7 +77,7 @@ def _derive(values):
         ("budget_variance", "expense", "budget"),
     ):
         if result not in amounts and left in amounts and right in amounts:
-            amounts[result] = amounts[left] - amounts[right]
+            amounts[result] = _sum([amounts[left], -amounts[right]])
 
     for result, numerator, denominator in (
         ("margin", "profit", "revenue"),
@@ -90,11 +98,17 @@ def _totals(rows):
         for key, value in row.items():
             if key in METRICS:
                 columns.setdefault(key, []).append(value)
-    return _derive({k: math.fsum(columns[k]) for k in METRICS if k in columns})
+    # Preserve reported results. Reconstruct only full rows where the result is
+    # missing but both components are available, to keep subtotals additive.
+    for k, costs in (("profit", "expense"), ("gross_profit", "cogs")):
+        if k in columns and len(columns[k]) < len(rows):
+            columns[k].extend(_sum([r["revenue"], -r[costs]]) for r in rows
+                              if k not in r and "revenue" in r and costs in r)
+    return _derive({k: _sum(columns[k]) for k in METRICS if k in columns})
 
 
 def _outliers(metric, pairs, center):
-    """Absolute robust z-score, with a mean deviation fallback for ties."""
+    """Allow a wider scale on the longer side of a skewed distribution."""
     if len(pairs) < 8:
         return []
     deviations = [abs(value - center) for _, value in pairs]
@@ -103,22 +117,24 @@ def _outliers(metric, pairs, center):
         scale = math.fsum(deviations) / len(pairs) / .79788456
     if not scale:
         return []
-    return [
-        {"index": index, "metric": metric, "value": value, "score": deviation / scale}
-        for (index, value), deviation in zip(pairs, deviations)
-        if deviation > 3.5 * scale
-    ]
+    low_scale = max(scale, median(center - v for _, v in pairs if v <= center) / .67448975)
+    high_scale = max(scale, median(v - center for _, v in pairs if v >= center) / .67448975)
+    hits = []
+    for index, value in pairs:
+        distance = abs(value - center) / (low_scale if value < center else high_scale)
+        if distance > 3.5:
+            hits.append({"index": index, "metric": metric, "value": value, "score": distance})
+    return hits
 
 
 def _statistics(rows):
     """Population measures over reported row values, with per-column counts."""
     series = {}
-    for index, row in enumerate(rows):
+    for row in rows:
         for name, amount in _derive({k: v for k, v in row.items() if k in METRICS}).items():
-            series.setdefault(name, []).append((index, amount))
+            series.setdefault(name, []).append(amount)
     stats, anomalies = {}, []
-    for key, pairs in series.items():
-        data = [amount for index, amount in pairs]
+    for key, data in series.items():
         mean = math.fsum(data) / len(data)
         variance = math.fsum((v - mean)**2 for v in data) / len(data)
         stats[key] = {
@@ -126,10 +142,11 @@ def _statistics(rows):
             "mean": mean, "median": median(data), "variance": variance,
             "stddev": math.sqrt(variance),
         }
-        if key in METRICS:
-            observed = [(i, v) for i, v in pairs if key in rows[i]]
+        if key in METRICS and len(data) >= 8:
+            observed = [(i, row[key]) for i, row in enumerate(rows) if key in row]
             if observed:
-                anomalies.extend(_outliers(key, observed, median(v for _, v in observed)))
+                center = stats[key]["median"] if len(observed) == len(data) else median(v for _, v in observed)
+                anomalies.extend(_outliers(key, observed, center))
     anomalies.sort(key=lambda item: item["score"], reverse=True)
     return stats, anomalies
 
@@ -430,6 +447,15 @@ def analyze(rows, grain="month"):
     totals = _totals(rows)
     if "profit" in totals and not any("profit" in row for row in rows):
         warnings.append("Profit is revenue minus reported expenses. Verify all costs are included.")
+    for metric, costs in (("profit", "expense"), ("gross_profit", "cogs")):
+        if not any(metric in r for r in rows):
+            continue
+        filled = sum(metric not in r and "revenue" in r and costs in r for r in rows)
+        if filled:
+            warnings.append(f"{_name(metric)} was derived for {filled:,} rows using revenue minus "
+                            f"{_name(costs).lower()}. Other reported values were preserved.")
+        if any(metric not in r and (("revenue" in r) != (costs in r)) for r in rows):
+            warnings.append(f"{_name(metric)} has partial coverage. Check missing entries before using ratios.")
     if "roi" in totals:
         warnings.append("ROI uses profit divided by total reported investment.")
     stats, anomalies = _statistics(rows)
@@ -455,7 +481,8 @@ def analyze(rows, grain="month"):
             f"Check the {_name(metric).lower()} of {_fmt(top['value'])} on filtered row "
             f"{top['index'] + 1:,}. Confirm the amount against the original document.",
             f"Distance from the median is {top['score']:.1f} robust standard deviations. "
-            "Cutoff 3.5, using scaled median absolute deviation or mean deviation for ties.",
+            "Cutoff 3.5, using the larger overall or side-specific scaled median "
+            "absolute deviation, with mean deviation for ties.",
             "negative",
         ))
     return {
@@ -525,6 +552,7 @@ DIMENSION_WORDS = {
     "department": r"departments?|teams?|divisions?|dept|business units?",
     "category": r"categor(?:y|ies)|segments?|products?",
     "region": r"regions?|countries|country|markets?|geograph(?:y|ies)",
+    "city": r"cities|city|locations?",
     "source": r"sources?|customers?|clients?|channels?|vendors?",
 }
 
@@ -681,9 +709,59 @@ def _compare(report, rows, metric, grain, query):
     return {"answer": text, "metric": selected, "table": table, "chart": chart}
 
 
+MONTHS = ("january", "february", "march", "april", "may", "june",
+          "july", "august", "september", "october", "november", "december")
+
+
+def _restrict_dates(rows, query):
+    """Never silently substitute the whole selection for an explicit calendar period."""
+    years = set(re.findall(r"\b(?:19|20)\d\d\b", query))
+    quarters = set(re.findall(r"\bq([1-4])\b", query))
+    calendar = re.sub(r"\bmay (?:i|we|you)\b", "", query)
+    months = {f"{i:02d}" for i, label in enumerate(MONTHS, 1)
+              if re.search(rf"\b(?:{label}|{label[:3]})\b", calendar)}
+    months.update(re.findall(r"\b(?:19|20)\d\d-(\d\d)\b", query))
+    days = set(re.findall(r"\b\d{4}-\d\d-(\d\d)\b", query))
+    if not years and not quarters and not months:
+        return rows, "", ""
+    if (max(map(len, (years, quarters, months, days))) > 1 or (quarters and months)
+            or re.search(r"before|after|since|until|between|forecast|projected|predict", query)):
+        return rows, "", ("Select the relevant dates in the dashboard filters, then ask about "
+                          "the filtered data. I can also check one historical period by name.")
+    scope = " ".join([*years, *["Q" + q for q in quarters],
+                      *[MONTHS[int(m) - 1].title() if 1 <= int(m) <= 12 else m for m in months],
+                      *days])
+    selected = []
+    for row in rows:
+        try:
+            day = date.fromisoformat(row.get("date"))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if years and str(day.year) not in years:
+            continue
+        if quarters and str(1 + (day.month - 1) // 3) not in quarters:
+            continue
+        if months and f"{day.month:02d}" not in months:
+            continue
+        if days and f"{day.day:02d}" not in days:
+            continue
+        selected.append(row)
+    return selected, scope, ""
+
+
 def ask(rows, question, grain="month"):
     """Resolve a financial question to an allowlisted operation over the current rows."""
     query = " ".join(str(question)[:1024].casefold().split())
+    selected, scope, issue = _restrict_dates(rows, query)
+    if issue:
+        return {"answer": issue}
+    reply = _resolve(selected, query, grain)
+    if scope:
+        reply["answer"] = f"Filtered to {scope}. " + reply["answer"]
+    return reply
+
+
+def _resolve(rows, query, grain):
     grain = _find(query, TIME_WORDS) or (grain if grain in GRAINS else "month")
     report = analyze(rows, grain)
     totals = report["totals"]
@@ -712,21 +790,27 @@ def ask(rows, question, grain="month"):
         if metric not in totals:
             return {"answer": f"No {_name(metric).lower()} is available for this breakdown."}
         return _allocation(report, metric, dimension, query, savings)
+    if re.search(r"correlat|seasonal|relationship", query):
+        word = "seasonality" if "season" in query else "correlation"
+        match = next((i for i in report["insights"] if word in i["title"]), None)
+        if metric and match and not any(_name(metric).lower() in match[field].lower()
+                                        for field in ("detail", "evidence")):
+            match = None
+        return {"answer": f"{match['detail']} {match['evidence']}" if match else
+                f"No supported {word} pattern met the evidence threshold in this selection."}
     if metric:
-        return _fact(report, metric, _find(query, STAT_WORDS))
+        stat = _find(query, STAT_WORDS) if metric != "budget_variance" else None
+        return _fact(report, metric, stat)
     if re.search(r"summari[sz]|summary|overview|report|highlights|performance|insight", query):
         return {
-            "answer": " ".join([report["summary"]] + [i["detail"] for i in report["insights"][:2]]),
+            "answer": " ".join([report["summary"]] + [
+                f"{i['title']}. {i['detail']}" for i in report["insights"][:2]
+            ]),
             "table": [{"Metric": _name(k), "Total": _fmt(v, k)} for k, v in totals.items()],
         }
     if re.search(r"risk|concern|alert|warning", query):
         risks = [i for i in report["insights"] if i["kind"] == "negative"]
         return {"answer": " ".join(i["detail"] for i in risks)
                 or "No risk rule triggered for these records. Check coverage before drawing conclusions."}
-    if re.search(r"correlat|seasonal|relationship", query):
-        word = "seasonality" if "season" in query else "correlation"
-        match = next((i for i in report["insights"] if word in i["title"]), None)
-        return {"answer": f"{match['detail']} {match['evidence']}" if match else
-                f"No supported {word} pattern met the evidence threshold in this selection."}
     return {"answer": "Ask for a summary, a change over time, an expense breakdown or a forecast. "
                       "Available measures include " + ", ".join(_name(k) for k in list(totals)[:5]) + "."}
