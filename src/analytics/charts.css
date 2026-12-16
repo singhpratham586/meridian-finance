@@ -1,0 +1,32 @@
+.ma-head, .ma-actions, .ma-controls { display: flex; align-items: center; }
+.ma-head {
+  gap: 8px; padding: 10px 12px 6px 16px;
+  justify-content: space-between; min-height: 48px;
+}
+.ma-head h3 {
+  margin: 0; font: 500 .94rem/1.4 var(--mono); color: var(--text);
+  letter-spacing: -.04em; flex: 1; min-width: 0;
+}
+.ma-head > svg { color: var(--accent); }
+.ma-actions { gap: 2px; }
+.ma-icon {
+  background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 4px;
+  padding: 0; width: 29px; height: 29px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.ma-icon:hover:not(:disabled), .ma-icon[aria-pressed=true] {
+  color: var(--text); background: var(--soft); border-color: var(--line);
+}
+.ma-icon:disabled { opacity: .4; cursor: default; }
+.ma-controls {
+  flex-wrap: wrap; gap: 10px; border-block: 1px solid var(--line);
+  background: var(--soft); padding: 12px 16px;
+}
+.ma-controls label { color: var(--muted); font-size: .78rem; flex: 1 0 124px; }
+.ma-controls select { margin-top: 4px; display: block; width: 100%; font-size: .83rem; }
+.ma-chart {
+  margin: 0 10px 10px; height: 254px; min-height: 254px; flex: 1 1 auto;
+}
+.ma-projection .ma-chart { height: 315px; min-height: 315px; }
+.ma-chart + .ma-hint { padding-top: 0; }
+.ma-chart canvas { touch-action: pan-y; }
