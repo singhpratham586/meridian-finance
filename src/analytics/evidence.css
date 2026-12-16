@@ -1,0 +1,40 @@
+.ma-scroll { max-height: 360px; overflow: auto; }
+.ma-scroll table { border-spacing: 0; width: 100%; border-collapse: separate; font: 400 .79rem var(--mono); }
+.ma-scroll th, .ma-scroll td {
+  background: var(--panel); text-align: right; font-weight: 400;
+  border: none; border-bottom: 1px solid var(--line); padding: 10px 16px; white-space: nowrap;
+}
+.ma-scroll th:first-child { position: sticky; left: 0; text-align: left; z-index: 1; }
+.ma-scroll thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); color: var(--muted); }
+.ma-scroll thead th:first-child { z-index: 3; }
+.ma-scroll tbody tr:hover > * { background: var(--soft); }
+.ma-scroll th button {
+  border: 0; padding: 0; color: inherit; background: none; font: inherit;
+  text-decoration: underline dotted var(--muted); text-underline-offset: 4px; cursor: pointer;
+}
+.ma-scroll th button:hover { color: var(--accent); }
+.ma-hint { color: var(--muted); line-height: 1.5; font-size: .8rem; padding: 10px 16px; margin: 0; }
+.ma-more { margin: 10px 16px; }
+.ma-insights { padding: 0 16px 16px; }
+.ma-insights article { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 15px; }
+.ma-insights article.ma-extra { display: none; }
+.ma-insights h4 { font: 500 .94rem var(--sans); margin: 0; display: flex; align-items: center; gap: 9px; }
+.ma-insights i { width: 7px; height: 7px; background: var(--muted); flex-shrink: 0; }
+.ma-insights i.positive { background: var(--green); }
+.ma-insights i.negative { background: var(--red); }
+.ma-insights p { font: 400 .91rem/1.6 var(--sans); margin: 6px 0; color: var(--muted); }
+.ma-insights > p { color: var(--text); margin-top: 0; }
+.ma-insights summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; }
+.ma-insights details[open] svg { transform: rotate(180deg); }
+.ma-insights details p { font: 400 .8rem/1.5 var(--mono); background: var(--soft); padding: 12px; }
+.ma-insights button { margin-top: 14px; }
+@media print {
+  .ma-scroll { overflow: visible; max-height: none; }
+  .ma-scroll table { table-layout: fixed; }
+  .ma-scroll th, .ma-scroll td {
+    white-space: normal; overflow-wrap: anywhere; font-size: 8pt; padding: 5px 3px;
+  }
+  .ma-scroll th:first-child, .ma-scroll thead th { position: static; }
+  .ma-insights article.ma-extra { display: block; }
+  .ma-insights article, .ma-scroll tr { break-inside: avoid; }
+}
