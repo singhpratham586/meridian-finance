@@ -53,7 +53,8 @@ export function profile(analysis:Result, rows:Row[]) {
   const bridge = timed.filter(k => !ratio(k))
   const widgets: Record<WidgetId, boolean> = {
     trend: !!timed.length, mix: !!dimensions.length,
-    cash: flow.length > 1, budget: timed.includes('budget') && timed.includes('expense'),
+    cash: flow.includes('inflow') && flow.includes('outflow'),
+    budget: timed.includes('budget') && timed.includes('expense'),
     matrix: timed.length > 0 && periods.length > 1, scatter: !!pair,
     bridge: !!bridge.length && periods.length > 1, projection: !!projected.length,
     insights: !!(analysis.summary || analysis.insights.length),
@@ -65,7 +66,7 @@ export function profile(analysis:Result, rows:Row[]) {
 export type Profile = ReturnType<typeof profile>
 const defaults:Record<View, WidgetId[]> = {
   overview: ['trend','mix','cash','matrix','insights','ledger'],
-  analytics: ['bridge','scatter','budget','mix','statistics','anomalies','ledger'],
+  analytics: ['bridge','scatter','budget','mix','statistics','anomalies','insights','ledger'],
   forecast: ['projection','scenarios'],
 }
 export function recommended(view:View, info:Profile) {
