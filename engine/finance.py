@@ -387,6 +387,39 @@ def _seasonality(keys, periods, grain):
             break
 
 
+FORECASTABLE = ("revenue", "expense", "profit", "cash_flow", "inflow", "outflow")
+ASSUMPTIONS = (
+    "A straight line fitted to at least six consecutive period totals extends the recent "
+    "trend. Each series ends at the latest dated period. Ranges use ±2 prediction standard "
+    "errors with stable, independent residuals. No seasonal adjustment or external factors. "
+    "Partial periods can distort results. These scenarios are estimates, not guarantees."
+)
+
+
+def _forecast(keys, periods, grain, horizon=3):
+    if len(keys) < 6:
+        return {}
+    projections = {}
+    for metric in FORECASTABLE:
+        values = _trailing(keys, periods, metric)
+        n = len(values)
+        if n < 6:
+            continue
+        mean, slope, spread, residuals = _trend(values)
+        residual_std = math.sqrt(math.fsum(v*v for v in residuals) / (n - 2))
+        points = []
+        for step in range(1, horizon + 1):
+            centered = (n - 1) / 2 + step
+            expected = mean + slope * centered
+            half_width = 2 * residual_std * math.sqrt(1 + 1/n + centered**2 / spread)
+            points.append({
+                "period": _label(keys[-1] + step, grain),
+                "value": expected, "low": expected - half_width, "high": expected + half_width,
+            })
+        projections[metric] = points
+    return projections
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -428,4 +461,5 @@ def analyze(rows, grain="month"):
         "breakdowns": breakdowns, "insights": insights, "anomalies": anomalies,
         "totals": totals, "warnings": warnings, "stats": stats,
         "periods": periods, "changes": changes, "summary": summary,
+        "forecast": _forecast(keys, periods, grain), "assumptions": ASSUMPTIONS,
     }

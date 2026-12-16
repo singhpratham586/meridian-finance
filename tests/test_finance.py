@@ -8,6 +8,31 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_forecast_tracks_linear_trend_and_rolls_into_new_year(self):
+        rows = [dict(date=f"2025-{t+7:02}-01", revenue=100+t*5, expense=50,
+                     inflow=5*t, outflow=10) for t in range(6)]
+        forecast = analyze(rows)["forecast"]
+        self.assertEqual(forecast["revenue"][0],
+                         dict(period="2026-01", value=130, low=130, high=130))
+        self.assertEqual(forecast["profit"][2]["value"], 90)
+        self.assertEqual(forecast["cash_flow"][0]["value"], 20)
+        self.assertEqual(analyze(rows[:5])["forecast"], {})
+        self.assertEqual(analyze(rows, "quarter")["forecast"], {})
+
+    def test_prediction_ranges_widen_and_gaps_break_the_run(self):
+        rows = [dict(date=f"2025-{m:02}-01", revenue=m + m % 2, expense=2)
+                for m in range(1, 11)]
+        del rows[2]["expense"]
+        del rows[6]["revenue"]
+        forecast = analyze(rows)["forecast"]
+        self.assertIn("expense", forecast)
+        self.assertNotIn("revenue", forecast)
+        rows[6]["revenue"] = 7
+        points = analyze(rows)["forecast"]["revenue"]
+        widths = [p["high"] - p["low"] for p in points]
+        self.assertLess(widths[0], widths[-1])
+        self.assertTrue(all(p["low"] < p["value"] < p["high"] for p in points))
+
     def test_only_correlates_paired_observations(self):
         rows = [dict(revenue=i, expense=10 - i) for i in range(9)] + [dict(expense=1000)]
         found = [i for i in analyze(rows)["insights"] if "correlation" in i["title"]]
