@@ -12,7 +12,7 @@ export type ChartContext = {
   currency:string
   settings:ChartSettings
 }
-export type Selection = { dataIndex:number; seriesIndex:number; value:unknown }
+export type Selection = { dataIndex:number; value:unknown }
 export type Drill = { rows:Row[]; title:string }
 export type Plot = {
   option:EChartsCoreOption
