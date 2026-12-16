@@ -8,6 +8,20 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_summary_and_risk_statements_have_a_calculation(self):
+        rows = [dict(revenue=100, expense=50, budget=55, department="A",
+                     date="2025-04-01", inflow=120, outflow=180),
+                dict(revenue=80, expense=90, budget=80, department="B", date="2025-05-01")]
+        report = analyze(rows)
+        self.assertIn("revenue 180", report["summary"])
+        findings = report["insights"]
+        self.assertTrue(all(entry["evidence"] for entry in findings))
+        self.assertIn("fell 20.0%", findings[0]["title"])
+        self.assertTrue(any("over budget" in entry["title"] for entry in findings))
+        self.assertTrue(any("-60" in entry["detail"] for entry in findings))
+        self.assertTrue(any("B had a -12.5%" in entry["detail"] for entry in findings))
+        self.assertNotIn("profit", analyze([])["summary"])
+
     def test_anomalies_use_filtered_row_offsets_and_reported_fields(self):
         values = [8, 10, 10, 9, 11, 12, 9, 10, 100]
         rows = [{}] + [dict(expense=n, revenue=30) for n in values]

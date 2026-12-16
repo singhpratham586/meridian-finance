@@ -234,6 +234,79 @@ def _drivers(totals, breakdowns):
             break
 
 
+PRIORITY = (
+    "revenue", "expense", "profit", "cash_flow", "gross_profit", "inflow",
+    "outflow", "amount", "value", "opex", "cogs", "budget", "receivable",
+    "payable", "investment",
+)
+COSTS = ("expense", "opex", "cogs", "outflow", "payable")
+
+
+def _summary(totals, count, periods):
+    if not totals:
+        return "No usable financial measures in this selection."
+    featured = [k for k in PRIORITY if k in totals][:3]
+    figures = ", ".join(f"{_name(k).lower()} {_fmt(totals[k])}" for k in featured)
+    summary = f"Across {count:,} filtered {'row' if count == 1 else 'rows'}, {figures}."
+    if "margin" in totals:
+        summary += f" Net margin was {_fmt(totals['margin'], 'margin')}."
+    if periods:
+        summary += f" Dated entries span {periods[0]['period']} to {periods[-1]['period']}."
+    return summary
+
+
+def _performance(totals, periods, changes, breakdowns):
+    for k in (m for m in PRIORITY if m in changes and abs(changes[m]) >= .05):
+        previous, current = periods[-2:]
+        up = changes[k] > 0
+        tone = "positive" if up != (k in COSTS) else "negative"
+        if k not in ("revenue", "profit", "cash_flow", "gross_profit") + COSTS:
+            tone = "neutral"
+        yield _insight(
+            f"{_name(k)} {'rose' if up else 'fell'} {abs(changes[k]):.1f}%",
+            f"{_fmt(previous[k])} in {previous['period']} became "
+            f"{_fmt(current[k])} in {current['period']}.",
+            "Difference divided by the absolute prior total. Check both periods for partial data.",
+            tone,
+        )
+        break
+
+    if "budget_variance" in totals:
+        diff = totals["budget_variance"]
+        direction = "over" if diff > 0 else "under" if diff < 0 else "on"
+        yield _insight(
+            f"Spending is {direction} budget",
+            f"Actual expenses total {_fmt(totals['expense'])} against {_fmt(totals['budget'])} planned.",
+            f"Reported expenses minus budget equals {_fmt(diff)}.",
+            "negative" if diff > 0 else "positive",
+        )
+    if totals.get("cash_flow", 0) < 0:
+        yield _insight(
+            "Cash outflow exceeds inflow",
+            f"Net cash flow is {_fmt(totals['cash_flow'])}. Check payment and collection timing.",
+            f"Inflows of {_fmt(totals['inflow'])} less outflows of {_fmt(totals['outflow'])}.",
+            "negative",
+        )
+
+    for dimension in ("department", "region", "category", "source"):
+        groups = _rank(breakdowns[dimension], "margin", False)
+        eligible = [g for g in groups if g["revenue"] > 0]
+        if len(eligible) < 2:
+            continue
+        weakest = eligible[0]
+        if weakest["margin"] >= eligible[-1]["margin"]:
+            continue
+        yield _insight(
+            f"Lowest margin by {dimension}",
+            f"{weakest['label']} had a {_fmt(weakest['margin'], 'margin')} margin. "
+            "Compare its costs and prices with the other groups.",
+            f"Profit of {_fmt(weakest['profit'])} divided by {_fmt(weakest['revenue'])} in revenue, "
+            f"ranked among {len(eligible)} groups with positive revenue.",
+            "negative" if weakest["margin"] < 0 else "neutral",
+        )
+        break
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -254,7 +327,9 @@ def analyze(rows, grain="month"):
     if keys and keys[-1] - keys[0] + 1 > len(keys):
         warnings.append("Gaps in dates are not counted as zero activity.")
     breakdowns = _breakdowns(rows)
-    insights = list(_drivers(totals, breakdowns))
+    summary = _summary(totals, len(rows), periods)
+    insights = list(_performance(totals, periods, changes, breakdowns))
+    insights.extend(_drivers(totals, breakdowns))
     if anomalies:
         top = anomalies[0]
         metric = top["metric"]
@@ -270,5 +345,5 @@ def analyze(rows, grain="month"):
     return {
         "breakdowns": breakdowns, "insights": insights, "anomalies": anomalies,
         "totals": totals, "warnings": warnings, "stats": stats,
-        "periods": periods, "changes": changes,
+        "periods": periods, "changes": changes, "summary": summary,
     }
