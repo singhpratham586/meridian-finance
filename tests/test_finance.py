@@ -8,6 +8,26 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_change_analysis_does_not_assume_direction_or_causality(self):
+        from engine.finance import ask
+        rows = [dict(date=f"2025-0{month}-01", revenue=amount, source=group)
+                for month, amount, group in [(3, 50, "Store"), (3, 50, "Web"),
+                                             (4, 50, "Store"), (4, 75, "Web")]]
+        result = ask(rows, "Why did revenue decrease this month?")
+        self.assertIn("25.00% increase", result["answer"])
+        self.assertIn("Web", result["answer"])
+        self.assertEqual(ask(rows, "Compare quarters")["chart"][0]["label"], "2025-Q1")
+        self.assertEqual(ask(rows, "Compare financial performance across quarters.")["chart"][1]["value"], 125)
+
+    def test_quarterly_projection_can_sum_months_when_quarter_history_is_short(self):
+        from engine.finance import ask
+        rows = [dict(date=f"2025-0{m}-01", revenue=m * 10) for m in range(1, 8)]
+        answer = ask(rows, "What is the projected revenue for the next quarter?")
+        self.assertIn("330", answer["answer"])
+        self.assertEqual(answer["chart"][0]["label"], "2025-10")
+        self.assertEqual(ask(rows, "Forecast revenue")["chart"][0]["value"], 80)
+        self.assertIn("six consecutive", ask(rows[:4], "Forecast revenue")["answer"])
+
     def test_copilot_ranking_and_spend_review(self):
         from engine.finance import ask
         rows = [dict(department="Marketing", expense=70, revenue=i, source=str(i))

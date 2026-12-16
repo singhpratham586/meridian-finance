@@ -586,9 +586,105 @@ def _unusual(report, metric):
     }
 
 
+TIME_WORDS = {
+    "quarter": r"quarter(?:s|ly)?|qoq",
+    "year": r"year(?:s|ly)?|annual(?:ly)?|yoy",
+    "month": r"month(?:s|ly)?|mom",
+}
+
+
+def _predict(report, rows, metric, grain, query):
+    metric = metric or next(iter(report["forecast"]), next(iter(report["totals"])))
+    points = report["forecast"].get(metric, [])
+    if not points and grain == "quarter" and "next quarter" in query:
+        # A short monthly history may still cover the next full calendar quarter.
+        clean, _ = _clean(rows)
+        keys, periods, _ = _timeline(clean, "month")
+        if keys:
+            horizon = 5 - keys[-1] % 3
+            months = _forecast(keys, periods, "month", horizon).get(metric, [])[-3:]
+            if months:
+                expected = math.fsum(point["value"] for point in months)
+                return {
+                    "answer": f"Expected {_name(metric).lower()} for the next calendar quarter "
+                              f"is {_fmt(expected)}. This sums the three monthly forecasts "
+                              f"from {months[0]['period']} to {months[-1]['period']}. {ASSUMPTIONS}",
+                    "metric": metric, "table": months,
+                    "chart": [{"label": p["period"], "value": p["value"]} for p in months],
+                }
+    if not points:
+        return {"answer": f"No forecast available for {_name(metric).lower()}. "
+                f"Forecasts need at least six consecutive {grain}s ending at the latest "
+                "dated period and support revenue, expense, profit and cash flows."}
+    first = points[0]
+    return {
+        "answer": f"Projected {_name(metric).lower()} in {first['period']} is {_fmt(first['value'])}, "
+                  f"with a range of {_fmt(first['low'])} to {_fmt(first['high'])}. {ASSUMPTIONS}",
+        "table": points, "metric": metric,
+        "chart": [{"label": p["period"], "value": p["value"]} for p in points],
+    }
+
+
+def _driver_change(rows, metric, grain, period_pair, dimension, delta):
+    if not dimension or not delta or metric in PERCENT:
+        return ""
+    clean, _ = _clean(rows)
+    values = defaultdict(lambda: defaultdict(list))
+    for row in clean:
+        if "date" not in row:
+            continue
+        period = _label(_period_id(row["date"], grain), grain)
+        if period in period_pair:
+            values[row.get(dimension, "Unassigned")][period].append(row)
+    shifts = []
+    for label, groups in values.items():
+        previous, latest = [_totals(groups[p]).get(metric) for p in period_pair]
+        if previous is not None and latest is not None and (latest - previous) * delta > 0:
+            shifts.append((abs(latest - previous), label, previous, latest))
+    if not shifts:
+        return ""
+    _, label, before, after = max(shifts)
+    return (f" Among matched {dimension} groups, {label} had the largest move in that "
+            f"direction, from {_fmt(before)} to {_fmt(after)}. This identifies a "
+            "contributor, not a cause.")
+
+
+def _compare(report, rows, metric, grain, query):
+    periods = report["periods"]
+    selected = metric or next((k for k in PRIORITY if any(k in p for p in periods)), None)
+    if not selected or not any(selected in p for p in periods):
+        return {"answer": "Map a date column and a financial measure to compare periods."}
+    columns = [metric] if metric else [k for k in PRIORITY if k in report["totals"]][:4]
+    table = [{"Period": p["period"], **{_name(k): p.get(k) for k in columns}} for p in periods[-12:]]
+    chart = [{"label": p["period"], "value": p[selected]} for p in periods[-12:] if selected in p]
+    text = f"Two consecutive {grain}s with {_name(selected).lower()} are needed to measure change."
+    if len(periods) >= 2:
+        a, b = periods[-2:]
+        v1, v2 = a.get(selected), b.get(selected)
+        if v1 is not None and v2 is not None:
+            text = (f"{_name(selected)} was {_fmt(v1, selected)} in {a['period']} and "
+                    f"{_fmt(v2, selected)} in {b['period']}.")
+            change = report["changes"].get(selected)
+            if change is not None:
+                direction = "increase" if change > 0 else "decrease"
+                text += (f" That is a {abs(change):.2f}% {direction}." if change
+                         else " There was no change.")
+                if re.search(r"why|driver|explain|cause", query):
+                    dimension = _find(query, DIMENSION_WORDS) or _group_choice(report, selected)
+                    reason = _driver_change(rows, selected, grain, [a["period"], b["period"]],
+                                            dimension, v2 - v1)
+                    text += reason or " The records alone cannot establish a cause."
+            elif v1 == 0:
+                text += " Percentage change is undefined from a zero base."
+            else:
+                text += " These periods are not consecutive."
+    return {"answer": text, "metric": selected, "table": table, "chart": chart}
+
+
 def ask(rows, question, grain="month"):
     """Resolve a financial question to an allowlisted operation over the current rows."""
     query = " ".join(str(question)[:1024].casefold().split())
+    grain = _find(query, TIME_WORDS) or (grain if grain in GRAINS else "month")
     report = analyze(rows, grain)
     totals = report["totals"]
     if not totals:
@@ -596,10 +692,15 @@ def ask(rows, question, grain="month"):
     metric = _find(query, METRIC_WORDS)
     if metric and metric not in totals:
         return {"answer": f"{_name(metric)} is unavailable from the mapped values in this selection."}
+    if re.search(r"forecast|projected|projection|predict|next (month|year|quarter)|outlook", query):
+        return _predict(report, rows, metric, grain, query)
     if re.search(r"unusual|abnormal|anomal|outlier|suspicious", query):
         return _unusual(report, metric)
     savings = bool(re.search(r"\b(?:cut|save|reduce|lower|trim|saving|savings|optimi[sz]e)\b", query))
     dimension = _find(query, DIMENSION_WORDS)
+    trend = re.search(r"change|increase|decrease|growth|trend|declin|rise|fell|drop|why", query)
+    if trend or (not dimension and (re.search(r"compar|over time", query) or _find(query, TIME_WORDS))):
+        return _compare(report, rows, metric, grain, query)
     if dimension or savings or re.search(r"breakdown|break down|distribution|drivers?|top \d+", query):
         if not metric:
             if savings:
