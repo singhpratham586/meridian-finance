@@ -6,6 +6,8 @@ Anything outside the metric allowlist is treated as a label, never as code.
 
 import math
 from statistics import median
+from datetime import date
+from collections import defaultdict
 
 METRICS = (
     "revenue", "expense", "profit", "cogs", "inflow", "outflow", "budget",
@@ -34,6 +36,14 @@ def _clean(rows):
                     copy[name] = value
                 elif value is not None:
                     ignored += 1
+        raw_date = row.get("date")
+        if isinstance(raw_date, str) and len(raw_date) == 10:
+            try:
+                parsed = date.fromisoformat(raw_date)
+                if parsed.isoformat() == raw_date:
+                    copy["date"] = parsed
+            except ValueError:
+                pass
         clean.append(copy)
     return clean, ignored
 
@@ -94,6 +104,42 @@ def _statistics(rows):
     return stats
 
 
+GRAINS = {"year": 1, "quarter": 4, "month": 12}
+
+
+def _period_id(day, grain):
+    steps = GRAINS[grain]
+    return day.year * steps + (day.month - 1) * steps // 12
+
+
+def _label(key, grain):
+    year, offset = divmod(key, GRAINS[grain])
+    return {
+        "year": f"{year:04d}",
+        "quarter": f"{year:04d}-Q{offset + 1}",
+        "month": f"{year:04d}-{offset + 1:02d}",
+    }[grain]
+
+
+def _timeline(rows, grain):
+    by_period = defaultdict(list)
+    for row in rows:
+        if "date" in row:
+            by_period[_period_id(row["date"], grain)].append(row)
+    keys = sorted(by_period)
+    periods = [{"period": _label(key, grain), **_totals(by_period[key])} for key in keys]
+    changes = {}
+    if len(keys) >= 2 and keys[-1] - keys[-2] == 1:
+        previous, current = periods[-2:]
+        for metric, value in current.items():
+            base = previous.get(metric)
+            if metric != "period" and base:
+                delta = (value - base) / abs(base) * 100
+                if math.isfinite(delta):
+                    changes[metric] = delta
+    return keys, periods, changes
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -106,4 +152,14 @@ def analyze(rows, grain="month"):
     if "roi" in totals:
         warnings.append("ROI uses profit divided by total reported investment.")
     stats = _statistics(rows)
-    return {"totals": totals, "warnings": warnings, "stats": stats}
+    grain = grain if grain in GRAINS else "month"
+    keys, periods, changes = _timeline(rows, grain)
+    missing = sum("date" not in row for row in rows)
+    if periods and missing:
+        warnings.append(f"Excluded {missing:,} undated rows from time comparisons only.")
+    if keys and keys[-1] - keys[0] + 1 > len(keys):
+        warnings.append("Gaps in dates are not counted as zero activity.")
+    return {
+        "totals": totals, "warnings": warnings, "stats": stats,
+        "periods": periods, "changes": changes,
+    }

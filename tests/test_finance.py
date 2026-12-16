@@ -8,6 +8,23 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_calendar_boundaries_and_explicit_date_gaps(self):
+        rows = [{"date": d, "value": n} for d, n in [
+            ("2024-02-29", 4), ("2023-12-27", 2), ("2024-02-28", 1),
+            ("2023-02-29", 17), ("", 1)]]
+        report = analyze(rows)
+        self.assertEqual(report["periods"], [{"period": "2023-12", "value": 2},
+                                             {"period": "2024-02", "value": 5}])
+        self.assertEqual(report["totals"]["value"], 25)
+        self.assertEqual(report["changes"], {})
+        self.assertEqual(analyze(rows, "quarter")["periods"][-1]["period"], "2024-Q1")
+        self.assertEqual(analyze(rows, "year")["changes"]["value"], 150)
+
+    def test_negative_base_and_zero_denominator(self):
+        rows = [dict(date="2023-12-31", profit=-40, revenue=0),
+                dict(date="2024-01-01", profit=-20, revenue=100)]
+        self.assertEqual(analyze(rows)["changes"], {"profit": 50})
+
     def test_population_statistics_count_only_valid_observations(self):
         data = [{"revenue": v} for v in [1, 2, 3, 4, None]]
         data[0]["expense"] = 3
