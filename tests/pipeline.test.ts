@@ -9,11 +9,11 @@ import { profile } from '../src/analytics/model.ts'
 import type { Result } from '../src/types.ts'
 
 test('CSV through local CPython to plotted metrics, filters, projections and copilot',async()=>{
-  const csv=['Date,City,Category,Revenue,Expense',...Array.from({length:6},(_,i)=>[
-    '2025-0'+(i+1)+'-12',i<3?'London':'Mumbai',i<3?'Cloud':'Services',100+20*i,50
-  ].join(','))].join('\n')
-  const review=new WorkbookReview(parseFile('ledger.csv',new TextEncoder().encode(csv).buffer))
-  review.select(0)
+  const csv=readFileSync(new URL('../public/sample-ledger.csv',import.meta.url),'utf8')
+  const review=new WorkbookReview(parseFile('sample-ledger.csv',new TextEncoder().encode(csv).buffer))
+  const sheet=review.select(0)
+  assert.deepEqual(sheet.settings.columns.map(c=>c.role),['date','city','category','revenue','expense'])
+  assert.equal(sheet.issues.duplicates,0)
   const rows=review.finish('USD')
   const py=await loadPyodide()
   for(const name of ['finance','atlas']) py.runPython(readFileSync('engine/'+name+'.py','utf8'))
@@ -23,12 +23,14 @@ test('CSV through local CPython to plotted metrics, filters, projections and cop
   assert.equal(result.totals.revenue,900)
   assert.equal(result.totals.expense,300)
   assert.equal(result.totals.profit,600)
+  assert.equal(result.totals.margin.toFixed(1),'66.7')
   assert.equal(result.sites?.London,360)
   assert.equal(result.sites?.Mumbai,540)
   assert.equal(result.trend?.reduce((s,b)=>s+b.value,0),900)
   assert.ok(profile(result,rows).timed.includes('revenue'))
   assert.equal(result.forecast.revenue[0].period,'2025-07')
   assert.equal(result.forecast.revenue[0].value,220)
+  assert.deepEqual(result.forecast.revenue.map(p=>p.value),[220,240,260])
   const answer=JSON.parse(py.runPython("json.dumps(ask(rows,'Compare quarters'))"))
   assert.deepEqual(answer.chart.map((p:{value:number})=>p.value),[360,540])
   const range=relativeRange('2025-06-30',3)
@@ -38,4 +40,11 @@ test('CSV through local CPython to plotted metrics, filters, projections and cop
   const selected=JSON.parse(py.runPython("json.dumps(atlas(json.loads(raw),'month'))"))
   assert.deepEqual(selected.sites,{Mumbai:540})
   assert.equal(selected.forecast.revenue,undefined)
+  const london=filter(rows,{...initialFilters(),by:'city',match:'London'})
+  py.globals.set('raw',JSON.stringify(london))
+  const first=JSON.parse(py.runPython("json.dumps(atlas(json.loads(raw),'month'))"))
+  assert.equal(first.totals.profit,210)
+  assert.equal(first.totals.revenue,360)
+  assert.equal(first.totals.margin.toFixed(1),'58.3')
+  assert.equal(first.forecast.revenue,undefined)
 })
