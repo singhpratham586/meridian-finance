@@ -8,6 +8,22 @@ from engine.finance import analyze
 
 
 class FinanceTests(unittest.TestCase):
+    def test_only_correlates_paired_observations(self):
+        rows = [dict(revenue=i, expense=10 - i) for i in range(9)] + [dict(expense=1000)]
+        found = [i for i in analyze(rows)["insights"] if "correlation" in i["title"]]
+        self.assertIn("-1.00 across 9", found[0]["evidence"])
+        self.assertFalse(any("correlation" in i["title"] for i in analyze(rows[:6])["insights"]))
+
+    def test_seasonality_requires_two_complete_cycles_beyond_linear_growth(self):
+        rows = [dict(date=f"{2024 + t // 12}-{t % 12 + 1:02}-01",
+                     revenue=100 + 2*t + (50 if t % 12 == 5 else 0))
+                for t in range(24)]
+        def has_pattern(data):
+            return any("seasonality" in i["title"] for i in analyze(data)["insights"])
+        self.assertTrue(has_pattern(rows))
+        self.assertFalse(has_pattern(rows[1:]))
+        self.assertFalse(has_pattern([{**row, "revenue": i} for i, row in enumerate(rows)]))
+
     def test_summary_and_risk_statements_have_a_calculation(self):
         rows = [dict(revenue=100, expense=50, budget=55, department="A",
                      date="2025-04-01", inflow=120, outflow=180),

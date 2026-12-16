@@ -307,6 +307,86 @@ def _performance(totals, periods, changes, breakdowns):
         break
 
 
+def _pearson(pairs):
+    """Pearson correlation on paired observations, never on imputed zeros."""
+    if len(pairs) < 4:
+        return None
+    xs, ys = zip(*pairs)
+    x_mean, y_mean = math.fsum(xs) / len(xs), math.fsum(ys) / len(ys)
+    dx, dy = [x - x_mean for x in xs], [y - y_mean for y in ys]
+    x_norm, y_norm = math.hypot(*dx), math.hypot(*dy)
+    if not x_norm or not y_norm:
+        return None
+    return math.fsum((x / x_norm) * (y / y_norm) for x, y in zip(dx, dy))
+
+
+def _correlations(rows, totals):
+    candidates = []
+    for x, y in (("revenue", "expense"), ("inflow", "outflow"),
+                 ("revenue", "cogs"), ("revenue", "opex"), ("budget", "expense"),
+                 ("revenue", "inflow"), ("expense", "outflow")):
+        if x not in totals or y not in totals:
+            continue
+        pairs = [(row[x], row[y]) for row in rows if x in row and y in row]
+        if len(pairs) < 8:
+            continue
+        r = _pearson(pairs)
+        if r is not None and abs(r) >= .7:
+            candidates.append((abs(r), x, y, r, len(pairs)))
+    if candidates:
+        _, x, y, r, n = max(candidates)
+        direction = "together" if r > 0 else "in opposite directions"
+        yield _insight(
+            "Strong correlation",
+            f"{_name(x)} and {_name(y).lower()} tended to move {direction}. "
+            "This association does not establish a cause.",
+            f"Pearson correlation {r:.2f} across {n:,} paired rows. Reporting threshold |r| ≥ 0.70.",
+        )
+
+
+def _trailing(keys, periods, metric):
+    """Only the latest consecutive run can support a forward estimate."""
+    start = len(keys)
+    while start and metric in periods[start - 1]:
+        if start < len(keys) and keys[start] - keys[start - 1] != 1:
+            break
+        start -= 1
+    return [period[metric] for period in periods[start:]]
+
+
+def _trend(values):
+    n = len(values)
+    mid = (n - 1) / 2
+    mean = math.fsum(values) / n
+    spread = math.fsum((x - mid)**2 for x in range(n))
+    slope = math.fsum((x - mid) * (v - mean) for x, v in enumerate(values)) / spread
+    residuals = [v - (mean + slope * (x - mid)) for x, v in enumerate(values)]
+    return mean, slope, spread, residuals
+
+
+def _seasonality(keys, periods, grain):
+    lag = GRAINS[grain]
+    if lag == 1:
+        return
+    for metric in ("revenue", "expense", "cash_flow", "profit"):
+        values = _trailing(keys, periods, metric)
+        if len(values) < lag * 2:
+            continue
+        _, _, _, residuals = _trend(values)
+        if max(map(abs, residuals)) <= max(map(abs, values)) * 1e-8:
+            continue
+        r = _pearson(list(zip(residuals, residuals[lag:])))
+        if r is not None and r >= .7:
+            yield _insight(
+                "Possible annual seasonality",
+                f"{_name(metric)} shows a repeating pattern after removing a linear trend. "
+                "Check how the same periods compare across years.",
+                f"Correlation of {r:.2f} at a lag of {lag} {grain}s "
+                f"over {len(values)} consecutive observations. Threshold 0.70.",
+            )
+            break
+
+
 def analyze(rows, grain="month"):
     """Return a JSON-safe report without mutating the source records."""
     rows, ignored = _clean(rows)
@@ -330,6 +410,8 @@ def analyze(rows, grain="month"):
     summary = _summary(totals, len(rows), periods)
     insights = list(_performance(totals, periods, changes, breakdowns))
     insights.extend(_drivers(totals, breakdowns))
+    insights.extend(_correlations(rows, totals))
+    insights.extend(_seasonality(keys, periods, grain))
     if anomalies:
         top = anomalies[0]
         metric = top["metric"]
